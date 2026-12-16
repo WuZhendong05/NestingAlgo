@@ -1,0 +1,25 @@
+add_executable(test_nesting test_nesting.cpp)
+target_link_libraries(test_nesting PRIVATE nesting_lib)
+target_include_directories(test_nesting PRIVATE "${CMAKE_SOURCE_DIR}/src/nesting")
+add_test(NAME nesting_tests COMMAND test_nesting)
+nestingalgo_install_test_binary(test_nesting)
+
+add_executable(test_nesting_partial test_nesting_partial.cpp)
+target_link_libraries(test_nesting_partial PRIVATE nesting_lib)
+target_include_directories(test_nesting_partial PRIVATE "${CMAKE_SOURCE_DIR}/src/nesting")
+add_test(NAME nesting_partial_tests COMMAND test_nesting_partial)
+
+add_executable(test_nesting_svgnest_gate test_nesting_svgnest_gate.cpp)
+target_link_libraries(test_nesting_svgnest_gate PRIVATE nesting_lib)
+target_include_directories(test_nesting_svgnest_gate PRIVATE "${CMAKE_SOURCE_DIR}/src/nesting")
+add_test(NAME nesting_svgnest_gate_tests COMMAND test_nesting_svgnest_gate)
+
+add_executable(test_nesting_contour2_full test_nesting_contour2_full.cpp)
+target_link_libraries(test_nesting_contour2_full PRIVATE nesting_lib)
+target_include_directories(test_nesting_contour2_full PRIVATE "${CMAKE_SOURCE_DIR}/src/nesting")
+add_test(NAME nesting_contour2_full_tests COMMAND test_nesting_contour2_full)
+
+add_executable(test_combo_screen test_combo_screen.cpp)
+target_link_libraries(test_combo_screen PRIVATE nesting_lib)
+target_include_directories(test_combo_screen PRIVATE "${CMAKE_SOURCE_DIR}/src/nesting")
+add_test(NAME nesting_combo_screen_tests COMMAND test_combo_screen)

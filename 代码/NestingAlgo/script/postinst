@@ -1,0 +1,146 @@
+#!/bin/sh
+set -eu
+
+# NestingAlgo post-installation script
+# 1. Install systemd service & enable auto-start
+# 2. Register .desktop file & icons system-wide
+# 3. Create desktop shortcut for existing users
+# 4. Create required directories & default config
+
+# ============================================================
+# 0. 检查 curl 是否已安装，未安装则自动安装
+# ============================================================
+if ! command -v curl >/dev/null 2>&1; then
+    echo "curl not found, attempting to install..." >&2
+    if command -v apt-get >/dev/null 2>&1; then
+        apt-get update -qq
+        apt-get install -y -qq curl
+    elif command -v yum >/dev/null 2>&1; then
+        yum install -y curl
+    elif command -v dnf >/dev/null 2>&1; then
+        dnf install -y curl
+    elif command -v zypper >/dev/null 2>&1; then
+        zypper install -y curl
+    elif command -v apk >/dev/null 2>&1; then
+        apk add curl
+    else
+        echo "Warning: unable to install curl automatically. Please install curl manually." >&2
+    fi
+
+    # 再次确认
+    if command -v curl >/dev/null 2>&1; then
+        echo "curl installed successfully."
+    else
+        echo "Warning: curl is still not available. DXF URL download will fail." >&2
+    fi
+fi
+
+SERVICE_NAME="nesting-algo-daemon"
+INSTALL_PREFIX="/opt/nestingalgo"
+SERVICE_SRC="${INSTALL_PREFIX}/script/nesting-algo-daemon.service"
+SERVICE_DST="/etc/systemd/system/${SERVICE_NAME}.service"
+
+# ============================================================
+# 1. systemd 服务 — 安装、开机自启、启动
+# ============================================================
+if command -v systemctl >/dev/null 2>&1; then
+    if [ -f "${SERVICE_SRC}" ]; then
+        cp -f "${SERVICE_SRC}" "${SERVICE_DST}"
+        chmod 644 "${SERVICE_DST}"
+        systemctl daemon-reload
+        systemctl enable "${SERVICE_NAME}" || true
+        systemctl start "${SERVICE_NAME}" || echo "Warning: failed to start ${SERVICE_NAME}" >&2
+    else
+        echo "Warning: systemd unit not found at ${SERVICE_SRC}" >&2
+    fi
+fi
+
+# ============================================================
+# 2. 注册 .desktop 文件到系统级 applications 目录
+# ============================================================
+DESKTOP_SRC="${INSTALL_PREFIX}/share/applications/nestingalgo.desktop"
+DESKTOP_DST="/usr/share/applications/nestingalgo.desktop"
+if [ -f "${DESKTOP_SRC}" ]; then
+    cp -f "${DESKTOP_SRC}" "${DESKTOP_DST}"
+    chmod 644 "${DESKTOP_DST}"
+fi
+
+# ============================================================
+# 3. 注册图标到系统级 icons 目录
+# ============================================================
+# SVG (scalable)
+if [ -f "${INSTALL_PREFIX}/share/icons/hicolor/scalable/apps/nestingalgo.svg" ]; then
+    mkdir -p /usr/share/icons/hicolor/scalable/apps
+    cp -f "${INSTALL_PREFIX}/share/icons/hicolor/scalable/apps/nestingalgo.svg" \
+          /usr/share/icons/hicolor/scalable/apps/nestingalgo.svg
+fi
+# PNG (256x256)
+if [ -f "${INSTALL_PREFIX}/share/icons/hicolor/256x256/apps/nestingalgo.png" ]; then
+    mkdir -p /usr/share/icons/hicolor/256x256/apps
+    cp -f "${INSTALL_PREFIX}/share/icons/hicolor/256x256/apps/nestingalgo.png" \
+          /usr/share/icons/hicolor/256x256/apps/nestingalgo.png
+fi
+
+# ============================================================
+# 4. 刷新桌面数据库和图标缓存
+# ============================================================
+if command -v update-desktop-database >/dev/null 2>&1; then
+    update-desktop-database 2>/dev/null || true
+fi
+if command -v gtk-update-icon-cache >/dev/null 2>&1; then
+    gtk-update-icon-cache /usr/share/icons/hicolor 2>/dev/null || true
+fi
+
+# ============================================================
+# 5. 为所有已有用户创建桌面快捷方式
+# ============================================================
+# 遍历 /home/* 下存在 Desktop 目录的用户
+for user_home in /home/*; do
+    [ -d "${user_home}/Desktop" ] || continue
+    user_name=$(basename "${user_home}")
+    cp -f "${DESKTOP_DST}" "${user_home}/Desktop/nestingalgo.desktop"
+    chmod 755 "${user_home}/Desktop/nestingalgo.desktop"
+    # 如果可能，将所有权归还用户
+    user_uid=$(id -u "${user_name}" 2>/dev/null || echo "")
+    user_gid=$(id -g "${user_name}" 2>/dev/null || echo "")
+    if [ -n "${user_uid}" ] && [ -n "${user_gid}" ]; then
+        chown "${user_uid}:${user_gid}" "${user_home}/Desktop/nestingalgo.desktop" 2>/dev/null || true
+    fi
+done
+# 也检查 root 桌面
+if [ -d "/root/Desktop" ]; then
+    cp -f "${DESKTOP_DST}" /root/Desktop/nestingalgo.desktop
+    chmod 755 /root/Desktop/nestingalgo.desktop
+fi
+
+# ============================================================
+# 6. 创建必要目录
+# ============================================================
+mkdir -p "${INSTALL_PREFIX}/daemon"
+mkdir -p "${INSTALL_PREFIX}/logs"
+mkdir -p "${INSTALL_PREFIX}/cache/contour"
+mkdir -p "${INSTALL_PREFIX}/cache/dxf"
+
+# ============================================================
+# 7. 生成默认 daemon 配置（如不存在）
+# ============================================================
+DAEMON_CONFIG="${INSTALL_PREFIX}/daemon/daemon.json"
+if [ ! -f "${DAEMON_CONFIG}" ]; then
+    cat > "${DAEMON_CONFIG}" << 'CONFIG_EOF'
+{
+    "serviceName": "NestingAlgoDaemon",
+    "checkIntervalSeconds": 3,
+    "restartLogRetainCount": 30,
+    "httpServer": {
+        "executable": "/opt/nestingalgo/bin/http_server",
+        "workingDirectory": "/opt/nestingalgo/bin",
+        "arguments": ["8080"],
+        "processName": "http_server"
+    },
+    "daemonDirectory": "/opt/nestingalgo/daemon"
+}
+CONFIG_EOF
+    chmod 644 "${DAEMON_CONFIG}"
+fi
+
+exit 0

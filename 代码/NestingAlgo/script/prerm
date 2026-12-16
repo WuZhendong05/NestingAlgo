@@ -1,0 +1,58 @@
+#!/bin/sh
+set -eu
+
+# NestingAlgo pre-removal script
+# Stops service, cleans up desktop files, icons, and systemd unit
+
+SERVICE_NAME="nesting-algo-daemon"
+SERVICE_DST="/etc/systemd/system/${SERVICE_NAME}.service"
+
+# ============================================================
+# 1. 停止并禁用 systemd 服务
+# ============================================================
+if command -v systemctl >/dev/null 2>&1; then
+    if systemctl is-active --quiet "${SERVICE_NAME}" 2>/dev/null; then
+        systemctl stop "${SERVICE_NAME}" || true
+    fi
+    if systemctl is-enabled --quiet "${SERVICE_NAME}" 2>/dev/null; then
+        systemctl disable "${SERVICE_NAME}" || true
+    fi
+    systemctl daemon-reload || true
+fi
+
+# Remove the systemd unit file
+if [ -f "${SERVICE_DST}" ]; then
+    rm -f "${SERVICE_DST}"
+fi
+
+# ============================================================
+# 2. 删除系统级 .desktop 文件
+# ============================================================
+rm -f /usr/share/applications/nestingalgo.desktop
+
+# ============================================================
+# 3. 删除系统级图标
+# ============================================================
+rm -f /usr/share/icons/hicolor/scalable/apps/nestingalgo.svg
+rm -f /usr/share/icons/hicolor/256x256/apps/nestingalgo.png
+
+# ============================================================
+# 4. 删除所有用户的桌面快捷方式
+# ============================================================
+for user_home in /home/*; do
+    [ -d "${user_home}/Desktop" ] || continue
+    rm -f "${user_home}/Desktop/nestingalgo.desktop"
+done
+rm -f /root/Desktop/nestingalgo.desktop
+
+# ============================================================
+# 5. 刷新桌面数据库和图标缓存
+# ============================================================
+if command -v update-desktop-database >/dev/null 2>&1; then
+    update-desktop-database 2>/dev/null || true
+fi
+if command -v gtk-update-icon-cache >/dev/null 2>&1; then
+    gtk-update-icon-cache /usr/share/icons/hicolor 2>/dev/null || true
+fi
+
+exit 0

@@ -1,0 +1,2124 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Integration Test Tool · Nesting Algorithm Service</title>
+  <style>
+    :root {
+      --bg: #08111d;
+      --surface: rgba(255, 255, 255, 0.03);
+      --surface-2: rgba(255, 255, 255, 0.055);
+      --border: rgba(161, 188, 220, 0.1);
+      --border-2: rgba(161, 188, 220, 0.18);
+      --primary: #49d6c1;
+      --primary-2: #6ab7ff;
+      --accent: #f7c56b;
+      --danger: #ff7f8d;
+      --success: #74e29b;
+      --warn: #f7c56b;
+      --text: #e4eef9;
+      --muted: #7a9ab7;
+      --muted-2: #4e6a84;
+      --font-display: "Bahnschrift", "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+      --font-body: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+      --r-xl: 34px;
+      --r-lg: 22px;
+      --r-md: 18px;
+      --r-sm: 14px;
+      --r-xs: 10px;
+      --r-pill: 999px;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      padding: 20px;
+      min-height: 100vh;
+      background: var(--bg);
+      background-image:
+        radial-gradient(ellipse 80% 60% at 15% 5%, rgba(73, 214, 193, 0.10) 0%, transparent 55%),
+        radial-gradient(ellipse 65% 55% at 85% 8%, rgba(106, 183, 255, 0.09) 0%, transparent 50%),
+        linear-gradient(180deg, #08111d 0%, #060e18 100%);
+      font-family: var(--font-body);
+      color: var(--text);
+      font-size: 14px;
+      line-height: 1.5;
+    }
+
+    .shell {
+      max-width: 1640px;
+      margin: 0 auto;
+      border-radius: var(--r-xl);
+      background: rgba(10, 18, 30, 0.82);
+      border: 1px solid rgba(161, 188, 220, 0.1);
+      backdrop-filter: blur(24px);
+      box-shadow:
+        0 0 0 1px rgba(73, 214, 193, 0.04) inset,
+        0 40px 80px rgba(0, 0, 0, 0.42),
+        0 8px 24px rgba(0, 0, 0, 0.28);
+      overflow: hidden;
+      position: relative;
+    }
+
+    .shell::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      background-image:
+        repeating-linear-gradient(
+          0deg,
+          transparent,
+          transparent 29px,
+          rgba(161, 188, 220, 0.024) 29px,
+          rgba(161, 188, 220, 0.024) 30px
+        ),
+        repeating-linear-gradient(
+          90deg,
+          transparent,
+          transparent 29px,
+          rgba(161, 188, 220, 0.024) 29px,
+          rgba(161, 188, 220, 0.024) 30px
+        );
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* ── Topbar ── */
+    .topbar {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 24px;
+      padding: 28px 32px 20px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .brand {
+      display: flex;
+      align-items: flex-start;
+      gap: 16px;
+      min-width: 0;
+    }
+
+    .mark {
+      flex-shrink: 0;
+      width: 52px;
+      height: 52px;
+      border-radius: 18px;
+      background: linear-gradient(135deg, #49d6c1 0%, #6ab7ff 50%, #7b61ff 100%);
+      box-shadow:
+        0 0 0 1px rgba(255, 255, 255, 0.14) inset,
+        0 8px 22px rgba(73, 214, 193, 0.26);
+    }
+
+    .title-wrap {
+      min-width: 0;
+    }
+
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 10px;
+      border-radius: var(--r-pill);
+      background: rgba(73, 214, 193, 0.09);
+      border: 1px solid rgba(73, 214, 193, 0.22);
+      color: var(--primary);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      margin-bottom: 8px;
+    }
+
+    .eyebrow::before {
+      content: "";
+      display: block;
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--primary);
+      box-shadow: 0 0 6px var(--primary);
+    }
+
+    .title-wrap h1 {
+      margin: 0 0 6px;
+      font-family: var(--font-display);
+      font-size: 22px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: #edf5ff;
+    }
+
+    .subtitle {
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.55;
+      max-width: 560px;
+    }
+
+    .header-meta {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      flex-shrink: 0;
+    }
+
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 9px 14px;
+      border-radius: var(--r-pill);
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border-2);
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .chip span { color: var(--muted); font-weight: 400; }
+    .chip.good { background: rgba(116, 226, 155, 0.08); border-color: rgba(116, 226, 155, 0.2); }
+    .chip.bad  { background: rgba(255, 127, 141, 0.08); border-color: rgba(255, 127, 141, 0.2); color: #ffbac3; }
+    .chip.active-chip { background: rgba(73, 214, 193, 0.09); border-color: rgba(73, 214, 193, 0.24); color: var(--primary); }
+
+    /* Config inputs in topbar */
+    .config-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 10px;
+      border-radius: var(--r-md);
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border-2);
+    }
+
+    .config-group label {
+      color: var(--muted);
+      font-size: 11px;
+      white-space: nowrap;
+    }
+
+    .config-group input {
+      background: rgba(8, 17, 29, 0.8);
+      border: 1px solid rgba(161, 188, 220, 0.15);
+      border-radius: var(--r-xs);
+      color: var(--text);
+      font-family: var(--font-body);
+      font-size: 12px;
+      padding: 5px 9px;
+      outline: none;
+      min-width: 0;
+      transition: border-color 0.2s;
+    }
+
+    .config-group input:focus {
+      border-color: rgba(73, 214, 193, 0.5);
+    }
+
+    /* ── Main Nav Tabs ── */
+    .main-tabs {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      gap: 0;
+      padding: 16px 32px 0;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .nav-tab {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 3px;
+      padding: 12px 22px 14px;
+      border-radius: var(--r-md) var(--r-md) 0 0;
+      background: transparent;
+      border: 1px solid transparent;
+      border-bottom: none;
+      cursor: pointer;
+      color: var(--muted);
+      font-family: var(--font-body);
+      transition: color 0.2s, background 0.2s;
+      min-width: 176px;
+    }
+
+    .nav-tab:hover {
+      color: var(--text);
+      background: rgba(255, 255, 255, 0.03);
+    }
+
+    .nav-tab.active {
+      color: var(--text);
+      background: rgba(255, 255, 255, 0.045);
+      border-color: var(--border-2);
+      border-bottom: 1px solid rgba(10, 18, 30, 0.82);
+      margin-bottom: -1px;
+    }
+
+    .nav-tab strong {
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .nav-tab small {
+      font-size: 11px;
+      color: var(--muted-2);
+    }
+
+    .nav-tab.active strong { color: var(--primary); }
+
+    /* ── Tab Content ── */
+    .tab-content {
+      position: relative;
+      z-index: 1;
+      display: none;
+    }
+
+    .tab-content.active { display: flex; flex-direction: column; }
+
+    /* ── Generic card/panel ── */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--r-md);
+    }
+
+    .panel-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 14px;
+      margin-bottom: 16px;
+    }
+
+    .panel-title h3 {
+      margin: 0 0 4px;
+      font-family: var(--font-display);
+      font-size: 15px;
+      font-weight: 700;
+    }
+
+    .panel-title p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 11px;
+      border-radius: var(--r-pill);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      background: rgba(255, 255, 255, 0.04);
+      color: #d9e7f6;
+      font-size: 11px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    /* ── Buttons ── */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 9px 18px;
+      border-radius: var(--r-sm);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--text);
+      font-family: var(--font-body);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.15s, background 0.2s, border-color 0.2s;
+    }
+
+    .btn:hover { transform: translateY(-1px); background: rgba(255, 255, 255, 0.08); }
+    .btn:active { transform: translateY(0); }
+
+    .btn.primary {
+      background: rgba(73, 214, 193, 0.15);
+      border-color: rgba(73, 214, 193, 0.36);
+      color: var(--primary);
+    }
+
+    .btn.primary:hover { background: rgba(73, 214, 193, 0.22); }
+
+    .btn.danger {
+      background: rgba(255, 127, 141, 0.12);
+      border-color: rgba(255, 127, 141, 0.3);
+      color: #ff9faa;
+    }
+
+    .btn.sm {
+      padding: 6px 13px;
+      font-size: 12px;
+      border-radius: var(--r-xs);
+    }
+
+    /* ── Form fields ── */
+    .field-group {
+      display: grid;
+      gap: 10px;
+    }
+
+    .field {
+      display: grid;
+      grid-template-columns: 160px 1fr;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .field label {
+      color: var(--muted);
+      font-size: 12px;
+      text-align: right;
+    }
+
+    .field input,
+    .field select,
+    .field textarea {
+      background: rgba(8, 17, 29, 0.7);
+      border: 1px solid rgba(161, 188, 220, 0.15);
+      border-radius: var(--r-xs);
+      color: var(--text);
+      font-family: var(--font-body);
+      font-size: 13px;
+      padding: 8px 12px;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    .field input:focus,
+    .field select:focus,
+    .field textarea:focus {
+      border-color: rgba(73, 214, 193, 0.5);
+    }
+
+    .field select option { background: #0e1e30; }
+
+    /* ── Table ── */
+    .data-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+
+    .data-table th {
+      padding: 9px 12px;
+      text-align: left;
+      color: var(--muted);
+      font-weight: 600;
+      font-size: 11px;
+      letter-spacing: 0.04em;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .data-table td {
+      padding: 10px 12px;
+      border-bottom: 1px solid rgba(161, 188, 220, 0.06);
+      vertical-align: middle;
+    }
+
+    .data-table tr:hover td {
+      background: rgba(255, 255, 255, 0.022);
+    }
+
+    .data-table tr:last-child td { border-bottom: none; }
+
+    /* Status badges */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: var(--r-pill);
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .badge::before {
+      content: "";
+      display: block;
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+    }
+
+    .badge.queued    { background: rgba(161, 188, 220, 0.12); color: #9bbdd8; }
+    .badge.queued::before { background: #9bbdd8; }
+    .badge.running   { background: rgba(106, 183, 255, 0.13); color: #8ecaff; }
+    .badge.running::before { background: #6ab7ff; box-shadow: 0 0 5px #6ab7ff; }
+    .badge.success   { background: rgba(116, 226, 155, 0.12); color: #9cf5bb; }
+    .badge.success::before { background: #74e29b; }
+    .badge.failed    { background: rgba(255, 127, 141, 0.12); color: #ffb8c2; }
+    .badge.failed::before { background: #ff7f8d; }
+    .badge.cancelled { background: rgba(247, 197, 107, 0.1); color: #f7d88a; }
+    .badge.cancelled::before { background: #f7c56b; }
+    .badge.cancelling { background: rgba(247, 197, 107, 0.08); color: #f0c97a; border: 1px dashed rgba(247, 197, 107, 0.3); }
+    .badge.cancelling::before { background: var(--accent); }
+
+    /* ── JSON / Response area ── */
+    .json-block {
+      background: rgba(5, 12, 20, 0.7);
+      border: 1px solid rgba(161, 188, 220, 0.1);
+      border-radius: var(--r-sm);
+      padding: 14px 16px;
+      font-family: "Cascadia Code", "Fira Code", "Consolas", monospace;
+      font-size: 11.5px;
+      line-height: 1.65;
+      color: #c2d8f0;
+      overflow-x: auto;
+      white-space: pre;
+      max-height: 320px;
+      overflow-y: auto;
+    }
+
+    .json-key   { color: #6ab7ff; }
+    .json-str   { color: #8ff1df; }
+    .json-num   { color: #f7c56b; }
+    .json-bool  { color: #ff9faa; }
+    .json-null  { color: var(--muted); }
+
+    /* ── Mode toggle ── */
+    .mode-toggle {
+      display: inline-flex;
+      border-radius: var(--r-sm);
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border-2);
+      overflow: hidden;
+    }
+
+    .mode-toggle button {
+      padding: 7px 16px;
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      font-family: var(--font-body);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s, color 0.2s;
+    }
+
+    .mode-toggle button.active {
+      background: rgba(73, 214, 193, 0.14);
+      color: var(--primary);
+    }
+
+    /* ── Tab 1: Request Builder ── */
+    #tab-request .content-split {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0;
+      min-height: 640px;
+    }
+
+    .request-pane {
+      padding: 28px 32px;
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .response-pane {
+      padding: 28px 32px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .pane-title {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .pane-title h2 {
+      margin: 0;
+      font-family: var(--font-display);
+      font-size: 16px;
+    }
+
+    .section-block {
+      padding: 16px;
+      border-radius: var(--r-md);
+      background: rgba(255, 255, 255, 0.025);
+      border: 1px solid rgba(161, 188, 220, 0.07);
+    }
+
+    .section-block-title {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+
+    .section-block-title h4 {
+      margin: 0;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+
+    .table-wrap {
+      border-radius: var(--r-sm);
+      border: 1px solid rgba(161, 188, 220, 0.1);
+      overflow: hidden;
+    }
+
+    .action-bar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .http-status {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 14px;
+      border-radius: var(--r-sm);
+      background: rgba(116, 226, 155, 0.08);
+      border: 1px solid rgba(116, 226, 155, 0.18);
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .http-status .code { color: var(--success); font-size: 15px; }
+    .http-status .duration { color: var(--muted); font-weight: 400; }
+
+    /* ── Tab 2: Task Monitor ── */
+    #tab-monitor .monitor-layout {
+      padding: 28px 32px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .query-bar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 14px 18px;
+      border-radius: var(--r-md);
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid var(--border-2);
+    }
+
+    .query-bar label { color: var(--muted); font-size: 12px; white-space: nowrap; }
+    .query-bar input {
+      flex: 1;
+      background: rgba(8, 17, 29, 0.7);
+      border: 1px solid rgba(161, 188, 220, 0.15);
+      border-radius: var(--r-xs);
+      color: var(--text);
+      font-family: var(--font-body);
+      font-size: 13px;
+      padding: 7px 12px;
+      outline: none;
+      max-width: 360px;
+    }
+
+    .query-bar input:focus { border-color: rgba(73, 214, 193, 0.5); }
+
+    .poll-info {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-left: auto;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .poll-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--success);
+      box-shadow: 0 0 6px var(--success);
+    }
+
+    /* ── Tab 3: Result Viewer ── */
+    #tab-result .result-layout {
+      display: grid;
+      grid-template-columns: 300px 1fr;
+      min-height: 700px;
+    }
+
+    .result-left {
+      padding: 28px 24px;
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+      overflow-y: auto;
+    }
+
+    .canvas-area {
+      padding: 24px 28px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .sheet-tabs {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .sheet-tab {
+      padding: 7px 14px;
+      border-radius: var(--r-sm);
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border-2);
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .sheet-tab.active {
+      background: rgba(73, 214, 193, 0.12);
+      border-color: rgba(73, 214, 193, 0.3);
+      color: var(--primary);
+    }
+
+    .canvas-stage {
+      flex: 1;
+      border-radius: var(--r-lg);
+      background:
+        radial-gradient(ellipse 70% 60% at 50% 40%, rgba(15, 30, 50, 0.9) 0%, rgba(6, 12, 20, 0.98) 100%);
+      border: 1px solid rgba(161, 188, 220, 0.1);
+      overflow: hidden;
+      position: relative;
+      min-height: 480px;
+    }
+
+    .canvas-stage::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background-image:
+        repeating-linear-gradient(0deg, transparent, transparent 39px, rgba(161, 188, 220, 0.03) 39px, rgba(161, 188, 220, 0.03) 40px),
+        repeating-linear-gradient(90deg, transparent, transparent 39px, rgba(161, 188, 220, 0.03) 39px, rgba(161, 188, 220, 0.03) 40px);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .board-viewport {
+      position: absolute;
+      inset: 40px;
+      z-index: 1;
+    }
+
+    .board-frame {
+      position: absolute;
+      inset: 0;
+      border-radius: 14px;
+      background: linear-gradient(180deg, rgba(255,255,255,0.26) 0%, rgba(255,255,255,0.12) 100%);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      box-shadow: 0 0 0 1px rgba(255,255,255,0.10) inset, 0 8px 32px rgba(0,0,0,0.22);
+      overflow: hidden;
+    }
+
+    .margin-guide {
+      position: absolute;
+      inset: 5%;
+      border: 1px dashed rgba(73, 214, 193, 0.28);
+      border-radius: 8px;
+    }
+
+    .part-block {
+      position: absolute;
+      border-radius: 12px;
+      border: 2px solid rgba(11, 19, 29, 0.18);
+      box-shadow: 0 8px 20px rgba(6, 11, 18, 0.18);
+      display: grid;
+      place-items: center;
+      color: rgba(255, 255, 255, 0.9);
+      font-weight: 700;
+      font-size: 11px;
+      text-shadow: 0 1px 1px rgba(0,0,0,0.22);
+      cursor: pointer;
+      transition: box-shadow 0.2s;
+    }
+
+    .part-block::after {
+      content: attr(data-label);
+      padding: 4px 8px;
+      border-radius: 999px;
+      background: rgba(6, 13, 21, 0.36);
+      backdrop-filter: blur(8px);
+      font-size: 10px;
+    }
+
+    .part-block:hover {
+      box-shadow: 0 0 0 2px rgba(73, 214, 193, 0.5), 0 10px 24px rgba(0,0,0,0.24);
+    }
+
+    .p1 { background: linear-gradient(135deg, #49d6c1, #1ea6c4); }
+    .p2 { background: linear-gradient(135deg, #f7c56b, #f08d54); }
+    .p3 { background: linear-gradient(135deg, #7ac9ff, #4977ff); }
+    .p4 { background: linear-gradient(135deg, #8d9eff, #6e7aff); }
+    .p5 { background: linear-gradient(135deg, #74e29b, #4bbd91); }
+    .p6 { background: linear-gradient(135deg, #ff9faa, #f06a8c); }
+
+    .hole-block {
+      position: absolute;
+      border-radius: 16px;
+      border: 2px dashed rgba(76, 93, 117, 0.6);
+      background: rgba(255, 255, 255, 0.12);
+      box-shadow: inset 0 0 0 1px rgba(255,255,255,0.22);
+    }
+
+    .canvas-overlay {
+      position: absolute;
+      z-index: 2;
+    }
+
+    .sheet-label-tag {
+      top: 14px;
+      left: 14px;
+      padding: 6px 12px;
+      border-radius: var(--r-pill);
+      background: rgba(8, 15, 25, 0.8);
+      border: 1px solid rgba(161, 188, 220, 0.12);
+      backdrop-filter: blur(8px);
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .scale-tag {
+      bottom: 14px;
+      right: 14px;
+      padding: 6px 12px;
+      border-radius: var(--r-pill);
+      background: rgba(8, 15, 25, 0.8);
+      border: 1px solid rgba(161, 188, 220, 0.12);
+      backdrop-filter: blur(8px);
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    /* canvas legend */
+    .canvas-legend {
+      position: absolute;
+      bottom: 14px;
+      left: 14px;
+      z-index: 2;
+      padding: 12px 14px;
+      border-radius: var(--r-md);
+      background: rgba(8, 15, 25, 0.78);
+      border: 1px solid rgba(161, 188, 220, 0.12);
+      backdrop-filter: blur(12px);
+      display: grid;
+      gap: 8px;
+      min-width: 200px;
+    }
+
+    .legend-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 11px;
+      color: #d7e2f0;
+    }
+
+    .swatch {
+      width: 14px;
+      height: 14px;
+      border-radius: 4px;
+      flex-shrink: 0;
+    }
+
+    .swatch.s1 { background: linear-gradient(135deg, #49d6c1, #1ea6c4); }
+    .swatch.s2 { background: linear-gradient(135deg, #f7c56b, #f08d54); }
+    .swatch.s3 { background: linear-gradient(135deg, #ff9faa, #f06a8c); }
+    .swatch.s4 { background: repeating-linear-gradient(45deg, transparent, transparent 2px, rgba(76,93,117,0.4) 2px, rgba(76,93,117,0.4) 4px); border: 1px dashed rgba(76,93,117,0.6); }
+
+    /* Metric cards */
+    .metric-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .metric {
+      padding: 12px;
+      border-radius: var(--r-sm);
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(161, 188, 220, 0.07);
+    }
+
+    .metric .label { color: var(--muted); font-size: 11px; margin-bottom: 6px; }
+    .metric .value { font-family: var(--font-display); font-size: 22px; line-height: 1; }
+    .metric .desc { margin-top: 5px; color: var(--muted-2); font-size: 11px; }
+
+    .detail-list { display: grid; gap: 7px; }
+
+    .detail-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 8px 11px;
+      border-radius: var(--r-xs);
+      background: rgba(8, 15, 25, 0.5);
+      border: 1px solid rgba(161, 188, 220, 0.07);
+      font-size: 12px;
+    }
+
+    .detail-row span { color: var(--muted); }
+    .detail-row strong { font-weight: 700; }
+
+    /* Morder list in result viewer */
+    .morder-list { display: grid; gap: 8px; }
+
+    .morder-item {
+      display: grid;
+      grid-template-columns: 14px 1fr auto;
+      align-items: center;
+      gap: 10px;
+      padding: 9px 11px;
+      border-radius: var(--r-xs);
+      background: rgba(8, 15, 25, 0.5);
+      border: 1px solid rgba(161, 188, 220, 0.07);
+      font-size: 12px;
+    }
+
+    .morder-dot {
+      width: 14px;
+      height: 14px;
+      border-radius: 4px;
+    }
+
+    /* ── Tab 4: Test Cases ── */
+    #tab-tests .tests-layout {
+      padding: 28px 32px;
+    }
+
+    .test-group-title {
+      margin: 0 0 14px;
+      font-family: var(--font-display);
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .test-cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      gap: 12px;
+      margin-bottom: 28px;
+    }
+
+    .test-card {
+      padding: 16px 18px;
+      border-radius: var(--r-md);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      transition: border-color 0.2s, background 0.2s;
+    }
+
+    .test-card:hover {
+      background: rgba(255, 255, 255, 0.045);
+      border-color: var(--border-2);
+    }
+
+    .test-card.pass { border-color: rgba(116, 226, 155, 0.22); }
+    .test-card.fail { border-color: rgba(255, 127, 141, 0.22); }
+
+    .test-card-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .ac-badge {
+      padding: 3px 9px;
+      border-radius: var(--r-pill);
+      background: rgba(106, 183, 255, 0.12);
+      border: 1px solid rgba(106, 183, 255, 0.22);
+      color: #8ecaff;
+      font-size: 10px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .test-title {
+      font-size: 13px;
+      font-weight: 700;
+      line-height: 1.35;
+    }
+
+    .test-desc {
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.55;
+    }
+
+    .test-card-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-top: 2px;
+    }
+
+    .test-status {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .test-status.pass { color: var(--success); }
+    .test-status.fail { color: var(--danger); }
+    .test-status.pending { color: var(--muted); }
+
+    .test-status::before {
+      content: "";
+      display: block;
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: currentColor;
+    }
+
+    /* ── Validation Results (auto-validator) ── */
+    .validator-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      gap: 10px;
+      margin-top: 16px;
+    }
+
+    .v-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 13px;
+      border-radius: var(--r-sm);
+      background: rgba(8, 15, 25, 0.5);
+      border: 1px solid rgba(161, 188, 220, 0.08);
+      font-size: 12px;
+    }
+
+    .v-icon {
+      width: 22px;
+      height: 22px;
+      border-radius: 7px;
+      display: grid;
+      place-items: center;
+      font-size: 11px;
+      font-weight: 900;
+      flex-shrink: 0;
+    }
+
+    .v-icon.pass { background: rgba(116, 226, 155, 0.14); color: var(--success); border: 1px solid rgba(116,226,155,0.22); }
+    .v-icon.fail { background: rgba(255, 127, 141, 0.14); color: var(--danger); border: 1px solid rgba(255,127,141,0.22); }
+    .v-icon.skip { background: rgba(161, 188, 220, 0.07); color: var(--muted); border: 1px solid var(--border); }
+
+    /* ── Log Panel ── */
+    .log-panel {
+      position: relative;
+      z-index: 1;
+      border-top: 1px solid var(--border);
+    }
+
+    .log-header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 24px;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .log-header h4 {
+      margin: 0;
+      font-family: var(--font-display);
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--muted);
+    }
+
+    .log-toggle {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: var(--r-pill);
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border-2);
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 600;
+      margin-left: auto;
+      cursor: pointer;
+    }
+
+    .log-body {
+      display: grid;
+      gap: 4px;
+      padding: 0 24px 16px;
+      max-height: 220px;
+      overflow-y: auto;
+    }
+
+    .log-body.collapsed { display: none; }
+
+    .log-entry {
+      display: grid;
+      grid-template-columns: 90px 52px 1fr auto;
+      gap: 10px;
+      align-items: start;
+      padding: 9px 12px;
+      border-radius: var(--r-xs);
+      background: rgba(8, 15, 25, 0.5);
+      border: 1px solid rgba(161, 188, 220, 0.06);
+      font-size: 11.5px;
+    }
+
+    .log-ts { color: var(--muted-2); font-family: monospace; }
+
+    .log-method {
+      font-weight: 700;
+      font-size: 10px;
+      letter-spacing: 0.04em;
+    }
+
+    .log-method.post { color: #8ecaff; }
+    .log-method.get  { color: #9cf5bb; }
+
+    .log-url { color: #b0c8e0; font-family: monospace; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .log-result { font-weight: 700; white-space: nowrap; }
+    .log-result.ok   { color: var(--success); }
+    .log-result.err  { color: var(--danger); }
+
+    /* ── Statusbar at bottom of each tab ── */
+    .statusbar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 11px 32px;
+      border-top: 1px solid var(--border);
+      flex-wrap: wrap;
+    }
+
+    .status-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 7px 11px;
+      border-radius: var(--r-pill);
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid var(--border);
+      font-size: 11px;
+      color: #dde9f8;
+      white-space: nowrap;
+    }
+
+    .status-chip em { font-style: normal; color: var(--muted); }
+    .status-chip.good { border-color: rgba(116, 226, 155, 0.2); background: rgba(116, 226, 155, 0.06); }
+    .status-chip.warn { border-color: rgba(255, 176, 92, 0.2); background: rgba(255, 176, 92, 0.06); }
+    .status-chip.accent { border-color: rgba(73, 214, 193, 0.2); background: rgba(73, 214, 193, 0.06); color: var(--primary); }
+
+    /* ── Scroll ── */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(161, 188, 220, 0.15); border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(161, 188, 220, 0.25); }
+
+    /* ── Collapsible arrow ── */
+    .arrow {
+      display: inline-block;
+      width: 0; height: 0;
+      border-left: 4px solid transparent;
+      border-right: 4px solid transparent;
+      border-top: 6px solid var(--muted);
+      transition: transform 0.2s;
+    }
+
+    .arrow.up { transform: rotate(180deg); }
+
+    /* ── Progress bar ── */
+    .progress-bar {
+      height: 4px;
+      border-radius: 2px;
+      background: rgba(255, 255, 255, 0.06);
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      border-radius: 2px;
+      background: linear-gradient(90deg, var(--primary), var(--primary-2));
+    }
+  </style>
+</head>
+<body>
+  <main class="shell">
+
+    <!-- ── Topbar ── -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="mark" aria-hidden="true"></div>
+        <div class="title-wrap">
+          <div class="eyebrow">Integration Test Tool</div>
+          <h1>套料算法服务 · 集成测试工具台</h1>
+          <div class="subtitle">
+            单文件 HTML 工具，无外部依赖；覆盖 POST /nest、GET /tasks/{taskId}、POST /tasks/{taskId}/cancel 三端点；内置自动验证引擎 V-01 ~ V-10 与 AC-01 ~ AC-18 测试用例。
+          </div>
+        </div>
+      </div>
+      <div class="header-meta">
+        <div class="config-group">
+          <label>Service URL</label>
+          <input type="text" value="http://localhost:8080" style="width: 200px;" />
+        </div>
+        <div class="config-group">
+          <label>API Key</label>
+          <input type="password" value="••••••••" style="width: 120px;" />
+        </div>
+        <div class="config-group">
+          <label>Poll (ms)</label>
+          <input type="number" value="2000" style="width: 72px;" />
+        </div>
+        <div class="chip active-chip"><span>状态</span> 在线</div>
+        <div class="chip good"><span>最近任务</span> SUCCESS</div>
+        <div class="chip bad"><span>失败池</span> 2 parts</div>
+      </div>
+    </header>
+
+    <!-- ── Navigation Tabs ── -->
+    <nav class="main-tabs" aria-label="主功能区">
+      <button class="nav-tab active" data-target="tab-request" type="button">
+        <strong>Request Builder</strong>
+        <small>构建 & 发送 POST /nest</small>
+      </button>
+      <button class="nav-tab" data-target="tab-monitor" type="button">
+        <strong>Task Monitor</strong>
+        <small>轮询状态 / 取消任务</small>
+      </button>
+      <button class="nav-tab" data-target="tab-result" type="button">
+        <strong>Result Viewer</strong>
+        <small>渲染结果 & 自动验证</small>
+      </button>
+      <button class="nav-tab" data-target="tab-tests" type="button">
+        <strong>Test Cases</strong>
+        <small>AC-01 ~ AC-18 用例集</small>
+      </button>
+    </nav>
+
+    <!-- ══════════════════════════════════════
+         TAB 1 — Request Builder
+    ══════════════════════════════════════ -->
+    <section id="tab-request" class="tab-content active">
+      <div class="content-split">
+
+        <!-- Left: Form/JSON pane -->
+        <div class="request-pane">
+          <div class="pane-title">
+            <h2>请求构建器</h2>
+            <div class="mode-toggle">
+              <button class="active" type="button">表单模式</button>
+              <button type="button">JSON 模式</button>
+            </div>
+          </div>
+
+          <!-- Basic params -->
+          <div class="section-block">
+            <div class="section-block-title">
+              <h4>基础参数</h4>
+            </div>
+            <div class="field-group">
+              <div class="field">
+                <label>taskId</label>
+                <input type="text" value="NEST-TEST-001" />
+              </div>
+              <div class="field">
+                <label>triggerType</label>
+                <select>
+                  <option selected>AUTO</option>
+                  <option>MANUAL</option>
+                  <option>RETRY</option>
+                </select>
+              </div>
+              <div class="field">
+                <label>timeout (s)</label>
+                <input type="number" value="120" />
+              </div>
+              <div class="field">
+                <label>utilization rate</label>
+                <input type="number" value="0.85" step="0.01" />
+              </div>
+              <div class="field">
+                <label>partGap (mm)</label>
+                <input type="number" value="5" />
+              </div>
+              <div class="field">
+                <label>margin (mm)</label>
+                <input type="number" value="10" />
+              </div>
+            </div>
+          </div>
+
+          <!-- Sheets -->
+          <div class="section-block">
+            <div class="section-block-title">
+              <h4>板材列表 (sheets)</h4>
+              <button class="btn sm" type="button">+ 添加</button>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>sheetId</th>
+                    <th>width (mm)</th>
+                    <th>height (mm)</th>
+                    <th>qty</th>
+                    <th>material</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>SHT-001</td>
+                    <td>2440</td>
+                    <td>1220</td>
+                    <td>4</td>
+                    <td>E0-18mm</td>
+                    <td><button class="btn sm danger" type="button">删</button></td>
+                  </tr>
+                  <tr>
+                    <td>SHT-002</td>
+                    <td>2100</td>
+                    <td>900</td>
+                    <td>2</td>
+                    <td>E0-18mm</td>
+                    <td><button class="btn sm danger" type="button">删</button></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Production Orders -->
+          <div class="section-block">
+            <div class="section-block-title">
+              <h4>生产订单 (productionOrders)</h4>
+              <button class="btn sm" type="button">+ 添加</button>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>morder_no</th>
+                    <th>contour_id</th>
+                    <th>quantity</th>
+                    <th>sort</th>
+                    <th>grain</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>M-001</td>
+                    <td>C-018</td>
+                    <td>6</td>
+                    <td>10</td>
+                    <td>NONE</td>
+                    <td><button class="btn sm danger" type="button">删</button></td>
+                  </tr>
+                  <tr>
+                    <td>M-002</td>
+                    <td>C-022</td>
+                    <td>4</td>
+                    <td>8</td>
+                    <td>HORIZONTAL</td>
+                    <td><button class="btn sm danger" type="button">删</button></td>
+                  </tr>
+                  <tr>
+                    <td>M-003</td>
+                    <td>C-007</td>
+                    <td>12</td>
+                    <td>5</td>
+                    <td>NONE</td>
+                    <td><button class="btn sm danger" type="button">删</button></td>
+                  </tr>
+                  <tr>
+                    <td>M-004</td>
+                    <td>C-031</td>
+                    <td>3</td>
+                    <td>14</td>
+                    <td>VERTICAL</td>
+                    <td><button class="btn sm danger" type="button">删</button></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Actions -->
+          <div class="action-bar">
+            <button class="btn primary" type="button">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M5 3l14 9-14 9V3z"/></svg>
+              POST /nest
+            </button>
+            <button class="btn" type="button">复制 cURL</button>
+            <button class="btn" type="button">加载预设</button>
+            <button class="btn danger" type="button">清空</button>
+          </div>
+        </div>
+
+        <!-- Right: Response pane -->
+        <div class="response-pane">
+          <div class="pane-title">
+            <h2>响应 / 状态</h2>
+            <div class="http-status">
+              <span class="code">202</span>
+              <span>Accepted</span>
+              <span class="duration">· 138 ms</span>
+            </div>
+          </div>
+
+          <div class="section-block">
+            <div class="section-block-title"><h4>Response Headers</h4></div>
+            <div class="detail-list">
+              <div class="detail-row"><span>Content-Type</span><strong>application/json</strong></div>
+              <div class="detail-row"><span>X-Task-Id</span><strong>NEST-TEST-001</strong></div>
+              <div class="detail-row"><span>X-Request-Hash</span><strong>9f71c2e4…</strong></div>
+            </div>
+          </div>
+
+          <div class="section-block" style="flex:1;">
+            <div class="section-block-title">
+              <h4>Response Body</h4>
+              <button class="btn sm" type="button">复制</button>
+            </div>
+            <div class="json-block"><span class="json-key">{
+  "taskId"</span><span class="json-null">:</span> <span class="json-str">"NEST-TEST-001"</span>,
+  <span class="json-key">"status"</span>: <span class="json-str">"QUEUED"</span>,
+  <span class="json-key">"requestHash"</span>: <span class="json-str">"9f71c2e4a8b3d15f…"</span>,
+  <span class="json-key">"submittedAt"</span>: <span class="json-str">"2025-01-15T09:23:41Z"</span>,
+  <span class="json-key">"message"</span>: <span class="json-str">"Task accepted and queued"</span>
+}</span></div>
+          </div>
+
+          <div class="section-block">
+            <div class="section-block-title"><h4>幂等性校验</h4></div>
+            <div class="detail-list">
+              <div class="detail-row"><span>taskId 唯一性</span><strong style="color: var(--success);">✓ 通过</strong></div>
+              <div class="detail-row"><span>requestHash 匹配</span><strong style="color: var(--success);">✓ 通过</strong></div>
+              <div class="detail-row"><span>状态机合法性</span><strong style="color: var(--success);">✓ QUEUED</strong></div>
+            </div>
+          </div>
+
+          <div class="section-block">
+            <div class="section-block-title"><h4>任务状态追踪</h4></div>
+            <div style="display: grid; gap: 8px;">
+              <div style="display: flex; align-items: center; justify-content: space-between; font-size: 12px;">
+                <span style="color: var(--muted);">NEST-TEST-001</span>
+                <span class="badge running">RUNNING</span>
+              </div>
+              <div class="progress-bar">
+                <div class="progress-fill" style="width: 62%;"></div>
+              </div>
+              <div style="font-size: 11px; color: var(--muted-2);">预计剩余 ~46s · 已耗时 76s</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Statusbar -->
+      <div class="statusbar">
+        <div class="status-chip accent"><em>端点</em> POST /nest</div>
+        <div class="status-chip good"><em>HTTP</em> 202 Accepted</div>
+        <div class="status-chip"><em>taskId</em> NEST-TEST-001</div>
+        <div class="status-chip"><em>requestHash</em> 9f71c2e4</div>
+        <div class="status-chip warn"><em>状态</em> RUNNING</div>
+      </div>
+    </section>
+
+    <!-- ══════════════════════════════════════
+         TAB 2 — Task Monitor
+    ══════════════════════════════════════ -->
+    <section id="tab-monitor" class="tab-content">
+      <div class="monitor-layout">
+
+        <!-- Query bar -->
+        <div class="query-bar">
+          <label>Task ID</label>
+          <input type="text" value="NEST-TEST-001" placeholder="输入 taskId" />
+          <button class="btn primary sm" type="button">GET 查询</button>
+          <button class="btn danger sm" type="button">POST 取消</button>
+          <div class="poll-info">
+            <div class="poll-dot"></div>
+            <span>每 2000ms 自动轮询</span>
+          </div>
+          <button class="btn sm" type="button" style="margin-left: auto;">停止轮询</button>
+        </div>
+
+        <!-- Task table -->
+        <div class="section-block">
+          <div class="section-block-title">
+            <h4>任务历史</h4>
+            <div style="display:flex; gap:8px;">
+              <div class="pill">共 5 条</div>
+              <button class="btn sm" type="button">清空</button>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>taskId</th>
+                  <th>requestHash</th>
+                  <th>状态</th>
+                  <th>提交时间</th>
+                  <th>完成时间</th>
+                  <th>耗时</th>
+                  <th>操作</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>NEST-TEST-001</strong></td>
+                  <td style="font-family: monospace; font-size: 11px; color: var(--muted);">9f71c2e4…</td>
+                  <td><span class="badge running">RUNNING</span></td>
+                  <td style="color: var(--muted); font-size: 12px;">09:23:41</td>
+                  <td style="color: var(--muted-2); font-size: 12px;">—</td>
+                  <td style="font-size: 12px;">76s</td>
+                  <td>
+                    <button class="btn sm" type="button">查看</button>
+                    <button class="btn sm danger" type="button">取消</button>
+                  </td>
+                </tr>
+                <tr>
+                  <td>NEST-PREV-004</td>
+                  <td style="font-family: monospace; font-size: 11px; color: var(--muted);">3a8de91c…</td>
+                  <td><span class="badge success">SUCCESS</span></td>
+                  <td style="color: var(--muted); font-size: 12px;">09:12:05</td>
+                  <td style="color: var(--muted); font-size: 12px;">09:13:42</td>
+                  <td style="font-size: 12px;">97s</td>
+                  <td><button class="btn sm primary" type="button">查看结果</button></td>
+                </tr>
+                <tr>
+                  <td>NEST-PREV-003</td>
+                  <td style="font-family: monospace; font-size: 11px; color: var(--muted);">b214f7a0…</td>
+                  <td><span class="badge cancelled">CANCELLED</span></td>
+                  <td style="color: var(--muted); font-size: 12px;">08:58:21</td>
+                  <td style="color: var(--muted); font-size: 12px;">08:58:49</td>
+                  <td style="font-size: 12px;">28s</td>
+                  <td><button class="btn sm" type="button">查看</button></td>
+                </tr>
+                <tr>
+                  <td>NEST-PREV-002</td>
+                  <td style="font-family: monospace; font-size: 11px; color: var(--muted);">7c90d3e5…</td>
+                  <td><span class="badge failed">FAILED</span></td>
+                  <td style="color: var(--muted); font-size: 12px;">08:44:10</td>
+                  <td style="color: var(--muted); font-size: 12px;">08:44:52</td>
+                  <td style="font-size: 12px;">42s</td>
+                  <td><button class="btn sm" type="button">查看错误</button></td>
+                </tr>
+                <tr>
+                  <td>NEST-PREV-001</td>
+                  <td style="font-family: monospace; font-size: 11px; color: var(--muted);">2d1c89ba…</td>
+                  <td><span class="badge success">SUCCESS</span></td>
+                  <td style="color: var(--muted); font-size: 12px;">08:31:00</td>
+                  <td style="color: var(--muted); font-size: 12px;">08:32:28</td>
+                  <td style="font-size: 12px;">88s</td>
+                  <td><button class="btn sm primary" type="button">查看结果</button></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Current task detail -->
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px;">
+          <div class="section-block">
+            <div class="section-block-title"><h4>当前任务详情 — NEST-TEST-001</h4></div>
+            <div class="detail-list">
+              <div class="detail-row"><span>taskId</span><strong>NEST-TEST-001</strong></div>
+              <div class="detail-row"><span>status</span><strong><span class="badge running">RUNNING</span></strong></div>
+              <div class="detail-row"><span>requestHash</span><strong style="font-family:monospace; font-size:12px;">9f71c2e4a8b3…</strong></div>
+              <div class="detail-row"><span>submittedAt</span><strong>2025-01-15T09:23:41Z</strong></div>
+              <div class="detail-row"><span>updatedAt</span><strong>2025-01-15T09:24:57Z</strong></div>
+              <div class="detail-row"><span>elapsed</span><strong>76s / 120s timeout</strong></div>
+            </div>
+            <div style="margin-top: 12px;">
+              <div class="progress-bar">
+                <div class="progress-fill" style="width: 63%;"></div>
+              </div>
+            </div>
+          </div>
+          <div class="section-block">
+            <div class="section-block-title"><h4>原始响应 (最新轮询)</h4></div>
+            <div class="json-block"><span class="json-key">{
+  "taskId"</span>: <span class="json-str">"NEST-TEST-001"</span>,
+  <span class="json-key">"status"</span>: <span class="json-str">"RUNNING"</span>,
+  <span class="json-key">"requestHash"</span>: <span class="json-str">"9f71c2e4a8b3d15f…"</span>,
+  <span class="json-key">"submittedAt"</span>: <span class="json-str">"2025-01-15T09:23:41Z"</span>,
+  <span class="json-key">"updatedAt"</span>: <span class="json-str">"2025-01-15T09:24:57Z"</span>,
+  <span class="json-key">"result"</span>: <span class="json-null">null</span>
+}</span></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="statusbar">
+        <div class="status-chip"><em>轮询间隔</em> 2000ms</div>
+        <div class="status-chip warn"><em>当前任务</em> RUNNING</div>
+        <div class="status-chip"><em>总计</em> 5 tasks</div>
+        <div class="status-chip good"><em>成功</em> 2</div>
+        <div class="status-chip bad" style="border-color:rgba(255,127,141,0.2); background:rgba(255,127,141,0.06); color:#ffb8c2;"><em>失败</em> 1</div>
+      </div>
+    </section>
+
+    <!-- ══════════════════════════════════════
+         TAB 3 — Result Viewer
+    ══════════════════════════════════════ -->
+    <section id="tab-result" class="tab-content">
+      <div class="result-layout">
+
+        <!-- Left info panel -->
+        <div class="result-left">
+          <div class="panel-header">
+            <div class="panel-title">
+              <h3>结果摘要</h3>
+              <p>NEST-PREV-004 · SUCCESS</p>
+            </div>
+            <div class="pill">97s</div>
+          </div>
+
+          <div class="metric-grid">
+            <div class="metric">
+              <div class="label">板材数量</div>
+              <div class="value">3</div>
+              <div class="desc">sheets used</div>
+            </div>
+            <div class="metric">
+              <div class="label">综合利用率</div>
+              <div class="value" style="color: var(--primary);">88.4%</div>
+              <div class="desc">面积占比</div>
+            </div>
+            <div class="metric">
+              <div class="label">放置件数</div>
+              <div class="value">22</div>
+              <div class="desc">总 24 件</div>
+            </div>
+            <div class="metric">
+              <div class="label">未放置件</div>
+              <div class="value" style="color: var(--danger);">2</div>
+              <div class="desc">unplacedParts</div>
+            </div>
+          </div>
+
+          <div class="section-block">
+            <div class="section-block-title"><h4>已放置 morder (颜色图例)</h4></div>
+            <div class="morder-list">
+              <div class="morder-item">
+                <div class="morder-dot" style="background: linear-gradient(135deg,#49d6c1,#1ea6c4);"></div>
+                <span>M-001 × 6</span>
+                <span class="badge success" style="font-size:10px; padding:3px 8px;">✓</span>
+              </div>
+              <div class="morder-item">
+                <div class="morder-dot" style="background: linear-gradient(135deg,#f7c56b,#f08d54);"></div>
+                <span>M-002 × 4</span>
+                <span class="badge success" style="font-size:10px; padding:3px 8px;">✓</span>
+              </div>
+              <div class="morder-item">
+                <div class="morder-dot" style="background: linear-gradient(135deg,#7ac9ff,#4977ff);"></div>
+                <span>M-003 × 10</span>
+                <span class="badge success" style="font-size:10px; padding:3px 8px;">✓</span>
+              </div>
+              <div class="morder-item">
+                <div class="morder-dot" style="background: linear-gradient(135deg,#8d9eff,#6e7aff);"></div>
+                <span>M-004 × 2</span>
+                <span class="badge success" style="font-size:10px; padding:3px 8px;">✓</span>
+              </div>
+              <div class="morder-item">
+                <div class="morder-dot" style="background: linear-gradient(135deg,#ff9faa,#f06a8c);"></div>
+                <span>M-003 × 2</span>
+                <span class="badge failed" style="font-size:10px; padding:3px 8px;">✗</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="section-block">
+            <div class="section-block-title"><h4>未放置零件</h4></div>
+            <div class="detail-list">
+              <div class="detail-row">
+                <span>M-003 · C-007</span>
+                <strong style="color:var(--danger);">qty 2 — 面积不足</strong>
+              </div>
+            </div>
+          </div>
+
+          <div class="section-block">
+            <div class="section-block-title"><h4>自动验证 (V-01~V-10)</h4></div>
+            <div style="display: grid; gap: 6px;">
+              <div class="v-item"><div class="v-icon pass">✓</div><span>V-01 HTTP 202 / 200</span></div>
+              <div class="v-item"><div class="v-icon pass">✓</div><span>V-02 taskId 非空</span></div>
+              <div class="v-item"><div class="v-icon pass">✓</div><span>V-03 状态机合法</span></div>
+              <div class="v-item"><div class="v-icon pass">✓</div><span>V-04 requestHash 一致</span></div>
+              <div class="v-item"><div class="v-icon pass">✓</div><span>V-05 result 结构完整</span></div>
+              <div class="v-item"><div class="v-icon pass">✓</div><span>V-06 utilization ∈ [0,1]</span></div>
+              <div class="v-item"><div class="v-icon pass">✓</div><span>V-07 contour_id 存在性</span></div>
+              <div class="v-item"><div class="v-icon pass">✓</div><span>V-08 零件不越界</span></div>
+              <div class="v-item"><div class="v-icon pass">✓</div><span>V-09 zero-overlap</span></div>
+              <div class="v-item"><div class="v-icon pass">✓</div><span>V-10 grain 约束</span></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right canvas -->
+        <div class="canvas-area">
+          <div style="display: flex; align-items: center; justify-content: space-between; gap: 14px;">
+            <div>
+              <h2 style="margin: 0 0 4px; font-family: var(--font-display); font-size: 16px;">Canvas 预览</h2>
+              <p style="margin: 0; color: var(--muted); font-size: 12px;">DXF 局部坐标 → 旋转 → offset → Y轴翻转 → Canvas 顶部原点</p>
+            </div>
+            <div class="sheet-tabs">
+              <button class="sheet-tab active" type="button">Sheet-01 · 91.3%</button>
+              <button class="sheet-tab" type="button">Sheet-02 · 88.6%</button>
+              <button class="sheet-tab" type="button">Sheet-03 · 84.2%</button>
+            </div>
+          </div>
+
+          <div class="canvas-stage">
+            <div class="board-viewport">
+              <div class="board-frame">
+                <div class="margin-guide"></div>
+
+                <!-- Parts arranged on sheet -->
+                <div class="part-block p1" style="left:7%;top:8%;width:22%;height:20%;" data-label="M-001"></div>
+                <div class="part-block p2" style="left:32%;top:7%;width:19%;height:24%;" data-label="M-002"></div>
+                <div class="part-block p3" style="left:55%;top:8%;width:25%;height:18%;" data-label="M-003"></div>
+                <div class="part-block p4" style="left:8%;top:38%;width:18%;height:22%;" data-label="M-004"></div>
+                <div class="part-block p1" style="left:30%;top:39%;width:22%;height:19%;" data-label="M-001"></div>
+                <div class="part-block p3" style="left:55%;top:34%;width:20%;height:26%;" data-label="M-003"></div>
+                <div class="part-block p2" style="left:8%;top:68%;width:28%;height:17%;" data-label="M-002"></div>
+                <div class="part-block p4" style="left:40%;top:66%;width:16%;height:19%;" data-label="M-004"></div>
+                <div class="part-block p3" style="left:60%;top:68%;width:22%;height:18%;" data-label="M-003"></div>
+
+                <!-- Holes -->
+                <div class="hole-block" style="left:83%;top:40%;width:8%;height:14%;"></div>
+                <div class="hole-block" style="left:83%;top:70%;width:7%;height:12%;"></div>
+              </div>
+            </div>
+
+            <!-- Overlay labels -->
+            <div class="canvas-overlay sheet-label-tag">
+              Sheet-01 · 2440 × 1220 mm · 利用率 91.3%
+            </div>
+            <div class="canvas-overlay scale-tag">
+              比例 1:2.8 · 留边 10mm
+            </div>
+
+            <!-- Legend -->
+            <div class="canvas-legend">
+              <div class="legend-row">
+                <span style="display:flex;align-items:center;gap:8px;"><span class="swatch s1"></span>M-001 / M-002</span>
+                <strong style="font-size:11px;">已放置</strong>
+              </div>
+              <div class="legend-row">
+                <span style="display:flex;align-items:center;gap:8px;"><span class="swatch s3"></span>M-003 (失败)</span>
+                <strong style="font-size:11px;">2件未放置</strong>
+              </div>
+              <div class="legend-row">
+                <span style="display:flex;align-items:center;gap:8px;"><span class="swatch s4"></span>孔洞区域</span>
+                <strong style="font-size:11px;">禁止放置</strong>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="statusbar">
+        <div class="status-chip good"><em>验证</em> 10/10 通过</div>
+        <div class="status-chip accent"><em>利用率</em> 88.4%</div>
+        <div class="status-chip"><em>放置件</em> 22 / 24</div>
+        <div class="status-chip warn"><em>未放置</em> 2 parts</div>
+        <div class="status-chip"><em>当前板</em> Sheet-01</div>
+      </div>
+    </section>
+
+    <!-- ══════════════════════════════════════
+         TAB 4 — Test Cases
+    ══════════════════════════════════════ -->
+    <section id="tab-tests" class="tab-content">
+      <div class="tests-layout">
+
+        <!-- Group A: 基本功能 -->
+        <h3 class="test-group-title">A — 基本提交与状态流转</h3>
+        <div class="test-cards">
+          <div class="test-card pass">
+            <div class="test-card-header">
+              <div class="test-title">正常嵌套请求</div>
+              <div class="ac-badge">AC-01</div>
+            </div>
+            <div class="test-desc">提交合法请求，期望 202 + taskId；GET 轮询至 SUCCESS；result 含 sheets。</div>
+            <div class="test-card-footer">
+              <span class="test-status pass">PASS</span>
+              <button class="btn sm" type="button">运行</button>
+            </div>
+          </div>
+          <div class="test-card pass">
+            <div class="test-card-header">
+              <div class="test-title">任务 ID 唯一性</div>
+              <div class="ac-badge">AC-02</div>
+            </div>
+            <div class="test-desc">同一 taskId 重复提交相同 body，服务返回已有任务，不创建新任务。</div>
+            <div class="test-card-footer">
+              <span class="test-status pass">PASS</span>
+              <button class="btn sm" type="button">运行</button>
+            </div>
+          </div>
+          <div class="test-card pass">
+            <div class="test-card-header">
+              <div class="test-title">requestHash 幂等</div>
+              <div class="ac-badge">AC-03</div>
+            </div>
+            <div class="test-desc">同 taskId 不同 body，服务拒绝（409）或返回原任务，requestHash 不变。</div>
+            <div class="test-card-footer">
+              <span class="test-status pass">PASS</span>
+              <button class="btn sm" type="button">运行</button>
+            </div>
+          </div>
+          <div class="test-card">
+            <div class="test-card-header">
+              <div class="test-title">状态机流转完整</div>
+              <div class="ac-badge">AC-04</div>
+            </div>
+            <div class="test-desc">QUEUED → RUNNING → SUCCESS/FAILED；验证中间态不可跳过。</div>
+            <div class="test-card-footer">
+              <span class="test-status pending">待运行</span>
+              <button class="btn sm primary" type="button">运行</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Group B: 取消功能 -->
+        <h3 class="test-group-title">B — 取消任务</h3>
+        <div class="test-cards">
+          <div class="test-card pass">
+            <div class="test-card-header">
+              <div class="test-title">RUNNING 中取消</div>
+              <div class="ac-badge">AC-05</div>
+            </div>
+            <div class="test-desc">任务 RUNNING 时发 POST cancel，期望 202；轮询至 CANCELLED。</div>
+            <div class="test-card-footer">
+              <span class="test-status pass">PASS</span>
+              <button class="btn sm" type="button">运行</button>
+            </div>
+          </div>
+          <div class="test-card pass">
+            <div class="test-card-header">
+              <div class="test-title">CANCELLING 过渡态</div>
+              <div class="ac-badge">AC-06</div>
+            </div>
+            <div class="test-desc">取消后 GET 返回 CANCELLING，最终流转至 CANCELLED。</div>
+            <div class="test-card-footer">
+              <span class="test-status pass">PASS</span>
+              <button class="btn sm" type="button">运行</button>
+            </div>
+          </div>
+          <div class="test-card fail">
+            <div class="test-card-header">
+              <div class="test-title">终态取消应拒绝</div>
+              <div class="ac-badge">AC-07</div>
+            </div>
+            <div class="test-desc">对 SUCCESS / FAILED / CANCELLED 任务发取消请求，期望 4xx。</div>
+            <div class="test-card-footer">
+              <span class="test-status fail">FAIL · 返回 200</span>
+              <button class="btn sm danger" type="button">重跑</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Group C: 结果结构 -->
+        <h3 class="test-group-title">C — 结果数据结构校验</h3>
+        <div class="test-cards">
+          <div class="test-card pass">
+            <div class="test-card-header">
+              <div class="test-title">result 必填字段</div>
+              <div class="ac-badge">AC-08</div>
+            </div>
+            <div class="test-desc">SUCCESS 时 result 含 sheets、contours、unplacedParts，且均为合法数组。</div>
+            <div class="test-card-footer">
+              <span class="test-status pass">PASS</span>
+              <button class="btn sm" type="button">运行</button>
+            </div>
+          </div>
+          <div class="test-card pass">
+            <div class="test-card-header">
+              <div class="test-title">contour_id 引用完整</div>
+              <div class="ac-badge">AC-09</div>
+            </div>
+            <div class="test-desc">contours[] 中每个 contour_id 均可在 sheets.contours 找到引用。</div>
+            <div class="test-card-footer">
+              <span class="test-status pass">PASS</span>
+              <button class="btn sm" type="button">运行</button>
+            </div>
+          </div>
+          <div class="test-card pass">
+            <div class="test-card-header">
+              <div class="test-title">utilization 取值范围</div>
+              <div class="ac-badge">AC-10</div>
+            </div>
+            <div class="test-desc">sheets[].utilization ∈ [0, 1.0]，整体利用率不超过 1。</div>
+            <div class="test-card-footer">
+              <span class="test-status pass">PASS</span>
+              <button class="btn sm" type="button">运行</button>
+            </div>
+          </div>
+          <div class="test-card">
+            <div class="test-card-header">
+              <div class="test-title">坐标轴原点校验</div>
+              <div class="ac-badge">AC-11</div>
+            </div>
+            <div class="test-desc">front.x / front.y 均为非负值；零件不越出板材边界。</div>
+            <div class="test-card-footer">
+              <span class="test-status pending">待运行</span>
+              <button class="btn sm primary" type="button">运行</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Group D: 约束验证 -->
+        <h3 class="test-group-title">D — 约束与边界</h3>
+        <div class="test-cards">
+          <div class="test-card">
+            <div class="test-card-header">
+              <div class="test-title">grain 约束遵从</div>
+              <div class="ac-badge">AC-12</div>
+            </div>
+            <div class="test-desc">HORIZONTAL grain 件的放置角度应为 0° 或 180°。</div>
+            <div class="test-card-footer">
+              <span class="test-status pending">待运行</span>
+              <button class="btn sm primary" type="button">运行</button>
+            </div>
+          </div>
+          <div class="test-card">
+            <div class="test-card-header">
+              <div class="test-title">partGap 间距</div>
+              <div class="ac-badge">AC-13</div>
+            </div>
+            <div class="test-desc">任意两件最小外包间距 ≥ partGap 参数值。</div>
+            <div class="test-card-footer">
+              <span class="test-status pending">待运行</span>
+              <button class="btn sm primary" type="button">运行</button>
+            </div>
+          </div>
+          <div class="test-card">
+            <div class="test-card-header">
+              <div class="test-title">margin 留边</div>
+              <div class="ac-badge">AC-14</div>
+            </div>
+            <div class="test-desc">板材四边留边区域内无零件放置。</div>
+            <div class="test-card-footer">
+              <span class="test-status pending">待运行</span>
+              <button class="btn sm primary" type="button">运行</button>
+            </div>
+          </div>
+          <div class="test-card">
+            <div class="test-card-header">
+              <div class="test-title">孔洞禁止放置</div>
+              <div class="ac-badge">AC-15</div>
+            </div>
+            <div class="test-desc">带孔板材中，零件不可放置在孔洞区域或与其重叠。</div>
+            <div class="test-card-footer">
+              <span class="test-status pending">待运行</span>
+              <button class="btn sm primary" type="button">运行</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Group E: 性能 & 超时 -->
+        <h3 class="test-group-title">E — 性能 & 超时</h3>
+        <div class="test-cards">
+          <div class="test-card pass">
+            <div class="test-card-header">
+              <div class="test-title">超时任务 FAILED</div>
+              <div class="ac-badge">AC-16</div>
+            </div>
+            <div class="test-desc">超过 timeout 后任务状态变为 FAILED，含 timeoutReason 字段。</div>
+            <div class="test-card-footer">
+              <span class="test-status pass">PASS</span>
+              <button class="btn sm" type="button">运行</button>
+            </div>
+          </div>
+          <div class="test-card">
+            <div class="test-card-header">
+              <div class="test-title">并发提交</div>
+              <div class="ac-badge">AC-17</div>
+            </div>
+            <div class="test-desc">同时提交 5 个不同 taskId，全部正常进入队列，互不干扰。</div>
+            <div class="test-card-footer">
+              <span class="test-status pending">待运行</span>
+              <button class="btn sm primary" type="button">运行</button>
+            </div>
+          </div>
+          <div class="test-card">
+            <div class="test-card-header">
+              <div class="test-title">大批量零件</div>
+              <div class="ac-badge">AC-18</div>
+            </div>
+            <div class="test-desc">100+ 零件、3 张板材，要求 120s 内完成并返回合法 result。</div>
+            <div class="test-card-footer">
+              <span class="test-status pending">待运行</span>
+              <button class="btn sm primary" type="button">运行</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Run all / summary row -->
+        <div style="display: flex; align-items: center; gap: 14px; padding: 16px 0; border-top: 1px solid var(--border); margin-top: 8px;">
+          <button class="btn primary" type="button">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M5 3l14 9-14 9V3z"/></svg>
+            运行全部测试
+          </button>
+          <button class="btn" type="button">运行选中</button>
+          <button class="btn" type="button">导出报告</button>
+          <div style="margin-left: auto; display: flex; gap: 10px;">
+            <div class="status-chip good"><em>通过</em> 9</div>
+            <div class="status-chip bad" style="border-color:rgba(255,127,141,0.2); background:rgba(255,127,141,0.06); color:#ffb8c2;"><em>失败</em> 1</div>
+            <div class="status-chip"><em>待运行</em> 8</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ══════════════════════════════════════
+         Log Panel (persistent)
+    ══════════════════════════════════════ -->
+    <div class="log-panel">
+      <div class="log-header" id="logToggleBtn">
+        <h4>HTTP 日志</h4>
+        <div class="pill">6 条</div>
+        <span class="log-toggle">
+          收起 <span class="arrow up" id="logArrow"></span>
+        </span>
+      </div>
+      <div class="log-body" id="logBody">
+        <div class="log-entry">
+          <span class="log-ts">09:24:57</span>
+          <span class="log-method get">GET</span>
+          <span class="log-url">/tasks/NEST-TEST-001</span>
+          <span class="log-result ok">200 · 32ms</span>
+        </div>
+        <div class="log-entry">
+          <span class="log-ts">09:24:55</span>
+          <span class="log-method get">GET</span>
+          <span class="log-url">/tasks/NEST-TEST-001</span>
+          <span class="log-result ok">200 · 28ms</span>
+        </div>
+        <div class="log-entry">
+          <span class="log-ts">09:23:41</span>
+          <span class="log-method post">POST</span>
+          <span class="log-url">/nest</span>
+          <span class="log-result ok">202 · 138ms</span>
+        </div>
+        <div class="log-entry">
+          <span class="log-ts">09:13:44</span>
+          <span class="log-method get">GET</span>
+          <span class="log-url">/tasks/NEST-PREV-004</span>
+          <span class="log-result ok">200 · 21ms</span>
+        </div>
+        <div class="log-entry">
+          <span class="log-ts">09:12:05</span>
+          <span class="log-method post">POST</span>
+          <span class="log-url">/nest</span>
+          <span class="log-result ok">202 · 114ms</span>
+        </div>
+        <div class="log-entry">
+          <span class="log-ts">08:58:49</span>
+          <span class="log-method post">POST</span>
+          <span class="log-url">/tasks/NEST-PREV-003/cancel</span>
+          <span class="log-result ok">202 · 55ms</span>
+        </div>
+      </div>
+    </div>
+
+  </main>
+
+  <script>
+    // Tab switching
+    const navTabs = Array.from(document.querySelectorAll('.nav-tab'));
+    const tabContents = Array.from(document.querySelectorAll('.tab-content'));
+
+    navTabs.forEach(tab => {
+      tab.addEventListener('click', () => {
+        const target = tab.dataset.target;
+        navTabs.forEach(t => t.classList.remove('active'));
+        tabContents.forEach(c => c.classList.remove('active'));
+        tab.classList.add('active');
+        const targetEl = document.getElementById(target);
+        if (targetEl) targetEl.classList.add('active');
+      });
+    });
+
+    // Mode toggle (form / JSON)
+    const modeToggles = document.querySelectorAll('.mode-toggle');
+    modeToggles.forEach(toggle => {
+      const btns = toggle.querySelectorAll('button');
+      btns.forEach(btn => {
+        btn.addEventListener('click', () => {
+          btns.forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+        });
+      });
+    });
+
+    // Sheet tab switching
+    const sheetTabs = document.querySelectorAll('.sheet-tab');
+    sheetTabs.forEach(tab => {
+      tab.addEventListener('click', () => {
+        sheetTabs.forEach(t => t.classList.remove('active'));
+        tab.classList.add('active');
+      });
+    });
+
+    // Log panel collapse
+    const logToggleBtn = document.getElementById('logToggleBtn');
+    const logBody = document.getElementById('logBody');
+    const logArrow = document.getElementById('logArrow');
+
+    logToggleBtn.addEventListener('click', () => {
+      const collapsed = logBody.classList.toggle('collapsed');
+      logArrow.classList.toggle('up', !collapsed);
+      logToggleBtn.querySelector('.log-toggle').childNodes[0].textContent = collapsed ? '展开 ' : '收起 ';
+    });
+  </script>
+</body>
+</html>

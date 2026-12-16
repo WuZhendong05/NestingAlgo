@@ -1,0 +1,679 @@
+{
+  "info": {
+    "_postman_id": "d2f5fd3e-4d5e-4f97-8c49-5ce88c1dcb15",
+    "name": "Nesting Algorithm API",
+    "description": "Example requests derived from api.md for the CNC nesting algorithm service.\n\nContract alignment notes:\n- POST /nest returns 202 for a new version, 200 + TaskQueryProjection for same-version active hits, and 200 + BusinessResult for same-version terminal hits.\n- GET /tasks/{taskId} always returns the latest version for the taskId.\n- POST /tasks/{taskId}/cancel is idempotent: queued tasks go directly to CANCELLED, running tasks enter CANCELLING, and repeated cancel on a terminal latest version returns the current snapshot instead of 409.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080",
+      "type": "string"
+    },
+    {
+      "key": "apiKey",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "taskId",
+      "value": "NEST-20260430-001",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "POST /nest - Submit Task",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('POST /nest returns 200 or 202', function () {",
+              "  pm.expect([200, 202]).to.include(pm.response.code);",
+              "});",
+              "if (pm.response.code === 200) {",
+              "  const body = pm.response.json();",
+              "  const isTaskQueryProjection = Object.prototype.hasOwnProperty.call(body, 'requestHash');",
+              "  const isBusinessResult = Object.prototype.hasOwnProperty.call(body, 'grossUtilizationRate');",
+              "  pm.test('200 response is TaskQueryProjection or BusinessResult', function () {",
+              "    pm.expect(isTaskQueryProjection || isBusinessResult).to.eql(true);",
+              "  });",
+              "}",
+              "if (pm.response.code === 202) {",
+              "  const body = pm.response.json();",
+              "  pm.test('202 response is queued acceptance', function () {",
+              "    pm.expect(body.taskStatus).to.eql('QUEUED');",
+              "    pm.expect(body).to.have.property('requestHash');",
+              "  });",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-Api-Key",
+            "value": "{{apiKey}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"taskId\": \"{{taskId}}\",\n  \"timeoutSeconds\": 300,\n  \"minUtilizationRate\": 0.9,\n  \"triggerType\": \"1\",\n  \"partGap\": 11.0,\n  \"sheets\": [\n    {\n      \"sizeType\": \"S1\",\n      \"width\": 3000,\n      \"height\": 1500,\n      \"thickness\": 14.0,\n      \"material\": \"Q235\",\n      \"marginTop\": 20.0,\n      \"marginBottom\": 20.0,\n      \"marginLeft\": 15.0,\n      \"marginRight\": 15.0\n    },\n    {\n      \"sizeType\": \"S2\",\n      \"width\": 2000,\n      \"height\": 1000,\n      \"thickness\": 14.0,\n      \"material\": \"Q235\",\n      \"marginTop\": 20.0,\n      \"marginBottom\": 20.0,\n      \"marginLeft\": 15.0,\n      \"marginRight\": 15.0\n    }\n  ],\n  \"productionOrders\": [\n    {\n      \"morder_no\": \"PO-12345\",\n      \"model\": \"Model-A\",\n      \"drawing_url\": \"F:/nesting/input/partA.dxf\",\n      \"frontToolList\": [\"T01\", \"T02\", \"T03\"],\n      \"backToolList\": [\"T04\", \"T05\", \"T06\"],\n      \"quantity\": 5,\n      \"blankAllowance\": { \"x\": 1.5, \"y\": 1.5 }\n    },\n    {\n      \"morder_no\": \"PO-67890\",\n      \"model\": \"Model-B\",\n      \"drawing_url\": \"https://example.com/drawings/partB.dxf\",\n      \"frontToolList\": [\"T15\"],\n      \"backToolList\": [\"T67\"],\n      \"quantity\": 3,\n      \"blankAllowance\": { \"x\": 2.0, \"y\": 2.0 }\n    }\n  ]\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/nest",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "nest"
+          ]
+        },
+        "description": "Submit a new nesting task.\n\nExpected response shapes:\n- 202 Accepted: new version queued, returns { taskId, requestHash, taskStatus=QUEUED, queuePosition, submittedAt }.\n- 200 OK + TaskQueryProjection: same taskId + requestHash hit on a non-terminal latest version.\n- 200 OK + BusinessResult: same taskId + requestHash hit on a terminal SUCCESS or business FAILED version.\n\nVersion note: if the same taskId is submitted with a different normalized request, the server treats it as a new version and supersedes the old active latest version automatically."
+      },
+      "response": [
+        {
+          "name": "202 Accepted - New Version Queued",
+          "originalRequest": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Api-Key",
+                "value": "{{apiKey}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"taskId\": \"{{taskId}}\",\n  \"timeoutSeconds\": 300,\n  \"minUtilizationRate\": 0.9,\n  \"triggerType\": \"1\",\n  \"partGap\": 11.0,\n  \"sheets\": [\n    {\n      \"sizeType\": \"S1\",\n      \"width\": 3000,\n      \"height\": 1500,\n      \"thickness\": 14.0,\n      \"material\": \"Q235\",\n      \"marginTop\": 20.0,\n      \"marginBottom\": 20.0,\n      \"marginLeft\": 15.0,\n      \"marginRight\": 15.0\n    },\n    {\n      \"sizeType\": \"S2\",\n      \"width\": 2000,\n      \"height\": 1000,\n      \"thickness\": 14.0,\n      \"material\": \"Q235\",\n      \"marginTop\": 20.0,\n      \"marginBottom\": 20.0,\n      \"marginLeft\": 15.0,\n      \"marginRight\": 15.0\n    }\n  ],\n  \"productionOrders\": [\n    {\n      \"morder_no\": \"PO-12345\",\n      \"model\": \"Model-A\",\n      \"drawing_url\": \"F:/nesting/input/partA.dxf\",\n      \"frontToolList\": [\"T01\", \"T02\", \"T03\"],\n      \"backToolList\": [\"T04\", \"T05\", \"T06\"],\n      \"quantity\": 5,\n      \"blankAllowance\": { \"x\": 1.5, \"y\": 1.5 }\n    },\n    {\n      \"morder_no\": \"PO-67890\",\n      \"model\": \"Model-B\",\n      \"drawing_url\": \"https://example.com/drawings/partB.dxf\",\n      \"frontToolList\": [\"T15\"],\n      \"backToolList\": [\"T67\"],\n      \"quantity\": 3,\n      \"blankAllowance\": { \"x\": 2.0, \"y\": 2.0 }\n    }\n  ]\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/nest",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "nest"
+              ]
+            }
+          },
+          "status": "Accepted",
+          "code": 202,
+          "_postman_previewlanguage": "json",
+          "header": [
+            {
+              "key": "Content-Type",
+              "value": "application/json; charset=utf-8"
+            }
+          ],
+          "body": "{\n  \"taskId\": \"NEST-20260430-001\",\n  \"requestHash\": \"9f5e3bc0e42d13f79f5e3bc0e42d13f79f5e3bc0e42d13f79f5e3bc0e42d13f7\",\n  \"taskStatus\": \"QUEUED\",\n  \"queuePosition\": 2,\n  \"submittedAt\": \"2026-04-30T10:25:13+08:00\"\n}"
+        },
+        {
+          "name": "200 OK - Idempotent Hit Active Version",
+          "originalRequest": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Api-Key",
+                "value": "{{apiKey}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"taskId\": \"{{taskId}}\",\n  \"timeoutSeconds\": 300,\n  \"minUtilizationRate\": 0.9,\n  \"triggerType\": \"1\",\n  \"partGap\": 11.0,\n  \"sheets\": [\n    {\n      \"sizeType\": \"S1\",\n      \"width\": 3000,\n      \"height\": 1500,\n      \"thickness\": 14.0,\n      \"material\": \"Q235\",\n      \"marginTop\": 20.0,\n      \"marginBottom\": 20.0,\n      \"marginLeft\": 15.0,\n      \"marginRight\": 15.0\n    }\n  ],\n  \"productionOrders\": [\n    {\n      \"morder_no\": \"PO-12345\",\n      \"model\": \"Model-A\",\n      \"drawing_url\": \"F:/nesting/input/partA.dxf\",\n      \"frontToolList\": [\"T01\", \"T02\", \"T03\"],\n      \"backToolList\": [\"T04\", \"T05\", \"T06\"],\n      \"quantity\": 5,\n      \"blankAllowance\": { \"x\": 1.5, \"y\": 1.5 }\n    }\n  ]\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/nest",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "nest"
+              ]
+            }
+          },
+          "status": "OK",
+          "code": 200,
+          "_postman_previewlanguage": "json",
+          "header": [
+            {
+              "key": "Content-Type",
+              "value": "application/json; charset=utf-8"
+            }
+          ],
+          "body": "{\n  \"taskId\": \"NEST-20260430-001\",\n  \"requestHash\": \"9f5e3bc0e42d13f79f5e3bc0e42d13f79f5e3bc0e42d13f79f5e3bc0e42d13f7\",\n  \"taskStatus\": \"RUNNING\",\n  \"queuePosition\": null,\n  \"submittedAt\": \"2026-04-30T10:25:13+08:00\",\n  \"startedAt\": \"2026-04-30T10:25:20+08:00\",\n  \"finishedAt\": null,\n  \"failureSummary\": null\n}"
+        },
+        {
+          "name": "200 OK - Idempotent Hit Terminal Version",
+          "originalRequest": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Api-Key",
+                "value": "{{apiKey}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"taskId\": \"{{taskId}}\",\n  \"timeoutSeconds\": 300,\n  \"minUtilizationRate\": 0.9,\n  \"triggerType\": \"1\",\n  \"partGap\": 11.0,\n  \"sheets\": [\n    {\n      \"sizeType\": \"S1\",\n      \"width\": 3000,\n      \"height\": 1500,\n      \"thickness\": 14.0,\n      \"material\": \"Q235\",\n      \"marginTop\": 20.0,\n      \"marginBottom\": 20.0,\n      \"marginLeft\": 15.0,\n      \"marginRight\": 15.0\n    }\n  ],\n  \"productionOrders\": [\n    {\n      \"morder_no\": \"PO-12345\",\n      \"model\": \"Model-A\",\n      \"drawing_url\": \"F:/nesting/input/partA.dxf\",\n      \"frontToolList\": [\"T01\", \"T02\", \"T03\"],\n      \"backToolList\": [\"T04\", \"T05\", \"T06\"],\n      \"quantity\": 5,\n      \"blankAllowance\": { \"x\": 1.5, \"y\": 1.5 }\n    }\n  ]\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/nest",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "nest"
+              ]
+            }
+          },
+          "status": "OK",
+          "code": 200,
+          "_postman_previewlanguage": "json",
+          "header": [
+            {
+              "key": "Content-Type",
+              "value": "application/json; charset=utf-8"
+            }
+          ],
+          "body": "{\n  \"taskId\": \"NEST-20260430-001\",\n  \"taskStatus\": \"SUCCESS\",\n  \"grossUtilizationRate\": 0.91,\n  \"netUtilizationRate\": 0.87,\n  \"nestingDuration\": 6.42,\n  \"partGap\": 11.0,\n  \"coordinateOrigin\": \"bottom-left\",\n  \"totalPartsInput\": 8,\n  \"placedPartCount\": 8,\n  \"unplacedPartCount\": 0,\n  \"successfulMorders\": [\"PO-12345\", \"PO-67890\"],\n  \"failedMorders\": [],\n  \"failureDetails\": {},\n  \"contours\": [],\n  \"unplacedParts\": [],\n  \"sheets\": []\n}"
+        },
+        {
+          "name": "400 Bad Request - Invalid Request",
+          "originalRequest": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Api-Key",
+                "value": "{{apiKey}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"taskId\": \"{{taskId}}\",\n  \"timeoutSeconds\": 300,\n  \"minUtilizationRate\": 1.2,\n  \"triggerType\": \"1\",\n  \"partGap\": 11.0,\n  \"sheets\": [\n    {\n      \"sizeType\": \"S1\",\n      \"width\": 3000,\n      \"height\": 1500,\n      \"thickness\": 14.0,\n      \"material\": \"Q235\"\n    }\n  ],\n  \"productionOrders\": [\n    {\n      \"morder_no\": \"PO-12345\",\n      \"model\": \"Model-A\",\n      \"drawing_url\": \"F:/nesting/input/partA.dxf\",\n      \"frontToolList\": [\"T01\"],\n      \"backToolList\": [\"T02\"],\n      \"quantity\": 1,\n      \"blankAllowance\": { \"x\": 1.5, \"y\": 1.5 }\n    }\n  ]\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/nest",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "nest"
+              ]
+            }
+          },
+          "status": "Bad Request",
+          "code": 400,
+          "_postman_previewlanguage": "json",
+          "header": [
+            {
+              "key": "Content-Type",
+              "value": "application/json; charset=utf-8"
+            }
+          ],
+          "body": "{\n  \"code\": \"INVALID_REQUEST\",\n  \"reason\": \"字段 minUtilizationRate 超出范围，必须位于 0~1 之间\",\n  \"details\": {\n    \"field\": \"minUtilizationRate\",\n    \"value\": 1.2\n  }\n}"
+        },
+        {
+          "name": "429 Too Many Requests - Queue Full",
+          "originalRequest": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Api-Key",
+                "value": "{{apiKey}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"taskId\": \"{{taskId}}\",\n  \"timeoutSeconds\": 300,\n  \"minUtilizationRate\": 0.9,\n  \"triggerType\": \"1\",\n  \"partGap\": 11.0,\n  \"sheets\": [\n    {\n      \"sizeType\": \"S1\",\n      \"width\": 3000,\n      \"height\": 1500,\n      \"thickness\": 14.0,\n      \"material\": \"Q235\"\n    }\n  ],\n  \"productionOrders\": [\n    {\n      \"morder_no\": \"PO-12345\",\n      \"model\": \"Model-A\",\n      \"drawing_url\": \"F:/nesting/input/partA.dxf\",\n      \"frontToolList\": [\"T01\"],\n      \"backToolList\": [\"T02\"],\n      \"quantity\": 1,\n      \"blankAllowance\": { \"x\": 1.5, \"y\": 1.5 }\n    }\n  ]\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/nest",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "nest"
+              ]
+            }
+          },
+          "status": "Too Many Requests",
+          "code": 429,
+          "_postman_previewlanguage": "json",
+          "header": [
+            {
+              "key": "Content-Type",
+              "value": "application/json; charset=utf-8"
+            }
+          ],
+          "body": "{\n  \"code\": \"QUEUE_FULL\",\n  \"reason\": \"任务队列已满，请稍后重试\",\n  \"details\": {\n    \"maxQueueSize\": 20,\n    \"currentQueueSize\": 20\n  }\n}"
+        }
+      ]
+    },
+    {
+      "name": "GET /tasks/{taskId} - Query Running",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('GET /tasks returns 200 or 404', function () {",
+              "  pm.expect([200, 404]).to.include(pm.response.code);",
+              "});",
+              "if (pm.response.code === 200) {",
+              "  const body = pm.response.json();",
+              "  pm.test('Task query response includes latest-version metadata', function () {",
+              "    pm.expect(body).to.have.property('taskId');",
+              "    pm.expect(body).to.have.property('requestHash');",
+              "    pm.expect(body).to.have.property('taskStatus');",
+              "  });",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "X-Api-Key",
+            "value": "{{apiKey}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/tasks/{{taskId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "tasks",
+            "{{taskId}}"
+          ]
+        },
+        "description": "Query the latest version of a task while it is still active.\n\nThis endpoint always returns the latest version for the taskId, not a historical version. A running/queued/cancelling version returns the outer TaskQueryProjection shape with requestHash and status metadata."
+      },
+      "response": [
+        {
+          "name": "200 OK - Running Snapshot",
+          "originalRequest": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Api-Key",
+                "value": "{{apiKey}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/tasks/{{taskId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "tasks",
+                "{{taskId}}"
+              ]
+            }
+          },
+          "status": "OK",
+          "code": 200,
+          "_postman_previewlanguage": "json",
+          "header": [
+            {
+              "key": "Content-Type",
+              "value": "application/json; charset=utf-8"
+            }
+          ],
+          "body": "{\n  \"taskId\": \"NEST-20260430-001\",\n  \"requestHash\": \"9f5e3bc0e42d13f79f5e3bc0e42d13f79f5e3bc0e42d13f79f5e3bc0e42d13f7\",\n  \"taskStatus\": \"RUNNING\",\n  \"queuePosition\": null,\n  \"submittedAt\": \"2026-04-30T10:25:13+08:00\",\n  \"startedAt\": \"2026-04-30T10:25:20+08:00\",\n  \"finishedAt\": null,\n  \"failureSummary\": null\n}"
+        },
+        {
+          "name": "404 Not Found - Latest Version Missing",
+          "originalRequest": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Api-Key",
+                "value": "{{apiKey}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/tasks/{{taskId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "tasks",
+                "{{taskId}}"
+              ]
+            }
+          },
+          "status": "Not Found",
+          "code": 404,
+          "_postman_previewlanguage": "json",
+          "header": [
+            {
+              "key": "Content-Type",
+              "value": "application/json; charset=utf-8"
+            }
+          ],
+          "body": "{\n  \"code\": \"TASK_NOT_FOUND\",\n  \"reason\": \"未找到任务 NEST-20260430-999\",\n  \"details\": {\n    \"taskId\": \"NEST-20260430-999\"\n  }\n}"
+        }
+      ]
+    },
+    {
+      "name": "GET /tasks/{taskId} - Query Success",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('GET /tasks returns 200 or 404', function () {",
+              "  pm.expect([200, 404]).to.include(pm.response.code);",
+              "});",
+              "if (pm.response.code === 200) {",
+              "  const body = pm.response.json();",
+              "  pm.test('Terminal success query contains result payload', function () {",
+              "    pm.expect(body).to.have.property('requestHash');",
+              "    pm.expect(body).to.have.property('result');",
+              "  });",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "X-Api-Key",
+            "value": "{{apiKey}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/tasks/{{taskId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "tasks",
+            "{{taskId}}"
+          ]
+        },
+        "description": "Query the latest version of a task after it has completed successfully.\n\nFor SUCCESS or business FAILED terminal states, GET /tasks/{taskId} returns the outer TaskQueryProjection plus result. System FAILED and CANCELLED terminal states do not include result."
+      },
+      "response": [
+        {
+          "name": "200 OK - Success Snapshot With Result",
+          "originalRequest": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Api-Key",
+                "value": "{{apiKey}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/tasks/{{taskId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "tasks",
+                "{{taskId}}"
+              ]
+            }
+          },
+          "status": "OK",
+          "code": 200,
+          "_postman_previewlanguage": "json",
+          "header": [
+            {
+              "key": "Content-Type",
+              "value": "application/json; charset=utf-8"
+            }
+          ],
+          "body": "{\n  \"taskId\": \"NEST-20260430-001\",\n  \"requestHash\": \"9f5e3bc0e42d13f79f5e3bc0e42d13f79f5e3bc0e42d13f79f5e3bc0e42d13f7\",\n  \"taskStatus\": \"SUCCESS\",\n  \"queuePosition\": null,\n  \"submittedAt\": \"2026-04-30T10:25:13+08:00\",\n  \"startedAt\": \"2026-04-30T10:25:20+08:00\",\n  \"finishedAt\": \"2026-04-30T10:25:27+08:00\",\n  \"failureSummary\": null,\n  \"result\": {\n    \"taskId\": \"NEST-20260430-001\",\n    \"taskStatus\": \"SUCCESS\",\n    \"grossUtilizationRate\": 0.91,\n    \"netUtilizationRate\": 0.87,\n    \"nestingDuration\": 6.42,\n    \"partGap\": 11.0,\n    \"coordinateOrigin\": \"bottom-left\",\n    \"totalPartsInput\": 8,\n    \"placedPartCount\": 8,\n    \"unplacedPartCount\": 0,\n    \"successfulMorders\": [\"PO-12345\", \"PO-67890\"],\n    \"failedMorders\": [],\n    \"failureDetails\": {},\n    \"contours\": [],\n    \"unplacedParts\": [],\n    \"sheets\": []\n  }\n}"
+        },
+        {
+          "name": "404 Not Found - Latest Version Missing",
+          "originalRequest": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Api-Key",
+                "value": "{{apiKey}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/tasks/{{taskId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "tasks",
+                "{{taskId}}"
+              ]
+            }
+          },
+          "status": "Not Found",
+          "code": 404,
+          "_postman_previewlanguage": "json",
+          "header": [
+            {
+              "key": "Content-Type",
+              "value": "application/json; charset=utf-8"
+            }
+          ],
+          "body": "{\n  \"code\": \"TASK_NOT_FOUND\",\n  \"reason\": \"未找到任务 NEST-20260430-999\",\n  \"details\": {\n    \"taskId\": \"NEST-20260430-999\"\n  }\n}"
+        }
+      ]
+    },
+    {
+      "name": "POST /tasks/{taskId}/cancel - Cancel Running Task",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Cancel returns 200, 202, or 404', function () {",
+              "  pm.expect([200, 202, 404]).to.include(pm.response.code);",
+              "});",
+              "if ([200, 202].includes(pm.response.code)) {",
+              "  const body = pm.response.json();",
+              "  pm.test('Cancel response exposes latest-version snapshot fields', function () {",
+              "    pm.expect(body).to.have.property('taskId');",
+              "    pm.expect(body).to.have.property('taskStatus');",
+              "  });",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-Api-Key",
+            "value": "{{apiKey}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/tasks/{{taskId}}/cancel",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "tasks",
+            "{{taskId}}",
+            "cancel"
+          ]
+        },
+        "description": "Cancel the latest version of a task.\n\nExpected response shapes:\n- 200 OK: queued latest version is cancelled immediately, or repeated cancel on a terminal latest version returns the current terminal snapshot.\n- 202 Accepted: running latest version enters CANCELLING, or repeated cancel on an already CANCELLING latest version returns the current CANCELLING snapshot.\n- 404 Not Found: taskId does not exist or its latest terminal version was evicted by LRU."
+      },
+      "response": [
+        {
+          "name": "200 OK - Queued Task Cancelled",
+          "originalRequest": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Api-Key",
+                "value": "{{apiKey}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/tasks/{{taskId}}/cancel",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "tasks",
+                "{{taskId}}",
+                "cancel"
+              ]
+            }
+          },
+          "status": "OK",
+          "code": 200,
+          "_postman_previewlanguage": "json",
+          "header": [
+            {
+              "key": "Content-Type",
+              "value": "application/json; charset=utf-8"
+            }
+          ],
+          "body": "{\n  \"taskId\": \"NEST-20260430-003\",\n  \"taskStatus\": \"CANCELLED\",\n  \"submittedAt\": \"2026-04-30T11:02:13+08:00\",\n  \"finishedAt\": \"2026-04-30T11:02:20+08:00\"\n}"
+        },
+        {
+          "name": "202 Accepted - Running Task Cancelling",
+          "originalRequest": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Api-Key",
+                "value": "{{apiKey}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/tasks/{{taskId}}/cancel",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "tasks",
+                "{{taskId}}",
+                "cancel"
+              ]
+            }
+          },
+          "status": "Accepted",
+          "code": 202,
+          "_postman_previewlanguage": "json",
+          "header": [
+            {
+              "key": "Content-Type",
+              "value": "application/json; charset=utf-8"
+            }
+          ],
+          "body": "{\n  \"taskId\": \"NEST-20260430-004\",\n  \"taskStatus\": \"CANCELLING\",\n  \"submittedAt\": \"2026-04-30T11:03:13+08:00\",\n  \"startedAt\": \"2026-04-30T11:03:18+08:00\"\n}"
+        },
+        {
+          "name": "200 OK - Repeated Cancel On Terminal Latest Version",
+          "originalRequest": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Api-Key",
+                "value": "{{apiKey}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/tasks/{{taskId}}/cancel",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "tasks",
+                "{{taskId}}",
+                "cancel"
+              ]
+            }
+          },
+          "status": "OK",
+          "code": 200,
+          "_postman_previewlanguage": "json",
+          "header": [
+            {
+              "key": "Content-Type",
+              "value": "application/json; charset=utf-8"
+            }
+          ],
+          "body": "{\n  \"taskId\": \"NEST-20260430-001\",\n  \"requestHash\": \"9f5e3bc0e42d13f79f5e3bc0e42d13f79f5e3bc0e42d13f79f5e3bc0e42d13f7\",\n  \"taskStatus\": \"SUCCESS\",\n  \"queuePosition\": null,\n  \"submittedAt\": \"2026-04-30T10:25:13+08:00\",\n  \"startedAt\": \"2026-04-30T10:25:20+08:00\",\n  \"finishedAt\": \"2026-04-30T10:25:27+08:00\",\n  \"failureSummary\": null,\n  \"result\": {\n    \"taskId\": \"NEST-20260430-001\",\n    \"taskStatus\": \"SUCCESS\",\n    \"grossUtilizationRate\": 0.91,\n    \"netUtilizationRate\": 0.87,\n    \"nestingDuration\": 6.42,\n    \"partGap\": 11.0,\n    \"coordinateOrigin\": \"bottom-left\",\n    \"totalPartsInput\": 8,\n    \"placedPartCount\": 8,\n    \"unplacedPartCount\": 0,\n    \"successfulMorders\": [\"PO-12345\", \"PO-67890\"],\n    \"failedMorders\": [],\n    \"failureDetails\": {},\n    \"contours\": [],\n    \"unplacedParts\": [],\n    \"sheets\": []\n  }\n}"
+        },
+        {
+          "name": "404 Not Found - Latest Version Missing",
+          "originalRequest": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Api-Key",
+                "value": "{{apiKey}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/tasks/{{taskId}}/cancel",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "tasks",
+                "{{taskId}}",
+                "cancel"
+              ]
+            }
+          },
+          "status": "Not Found",
+          "code": 404,
+          "_postman_previewlanguage": "json",
+          "header": [
+            {
+              "key": "Content-Type",
+              "value": "application/json; charset=utf-8"
+            }
+          ],
+          "body": "{\n  \"code\": \"TASK_NOT_FOUND\",\n  \"reason\": \"未找到任务 NEST-20260430-999\",\n  \"details\": {\n    \"taskId\": \"NEST-20260430-999\"\n  }\n}"
+        }
+      ]
+    }
+  ]
+}

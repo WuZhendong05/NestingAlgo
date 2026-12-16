@@ -1,0 +1,1553 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Nesting Algorithm UI Style Guide</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #08111d;
+      --bg-deep: #060d18;
+      --shell: rgba(10, 18, 30, 0.88);
+      --shell-strong: rgba(12, 22, 36, 0.96);
+      --surface: rgba(255, 255, 255, 0.04);
+      --surface-2: rgba(255, 255, 255, 0.06);
+      --surface-3: rgba(255, 255, 255, 0.09);
+      --border: rgba(161, 188, 220, 0.12);
+      --border-strong: rgba(161, 188, 220, 0.22);
+      --text: #e9f2fb;
+      --muted: #8ba4c0;
+      --muted-2: #5f7892;
+      --primary: #49d6c1;
+      --primary-2: #6ab7ff;
+      --accent: #f7c56b;
+      --success: #74e29b;
+      --danger: #ff7f8d;
+      --warning: #ffb25c;
+      --shadow: 0 36px 90px rgba(0, 0, 0, 0.44);
+      --shadow-soft: 0 16px 36px rgba(0, 0, 0, 0.22);
+      --radius-xl: 34px;
+      --radius-lg: 24px;
+      --radius-md: 16px;
+      --radius-sm: 12px;
+      --radius-xs: 10px;
+      --radius-pill: 999px;
+      --font-display: "Bahnschrift", "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+      --font-body: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+      --font-mono: "Cascadia Code", "Fira Code", "Consolas", monospace;
+      --space-1: 6px;
+      --space-2: 10px;
+      --space-3: 14px;
+      --space-4: 18px;
+      --space-5: 24px;
+      --space-6: 32px;
+      --space-7: 40px;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      min-height: 100%;
+      background:
+        radial-gradient(circle at 12% 6%, rgba(73, 214, 193, 0.16), transparent 26%),
+        radial-gradient(circle at 86% 7%, rgba(106, 183, 255, 0.12), transparent 22%),
+        radial-gradient(circle at 70% 82%, rgba(247, 197, 107, 0.08), transparent 18%),
+        linear-gradient(180deg, var(--bg) 0%, var(--bg-deep) 100%);
+      color: var(--text);
+      font-family: var(--font-body);
+      letter-spacing: 0.01em;
+    }
+
+    body {
+      padding: 24px;
+      line-height: 1.55;
+    }
+
+    .shell {
+      position: relative;
+      max-width: 1680px;
+      margin: 0 auto;
+      border-radius: var(--radius-xl);
+      border: 1px solid rgba(167, 197, 229, 0.14);
+      background:
+        linear-gradient(180deg, rgba(10, 18, 30, 0.95), rgba(8, 15, 25, 0.98)),
+        radial-gradient(circle at top, rgba(73, 214, 193, 0.06), transparent 28%);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+
+    .shell::before,
+    .shell::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+    }
+
+    .shell::before {
+      background:
+        linear-gradient(rgba(167, 197, 229, 0.04) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(167, 197, 229, 0.04) 1px, transparent 1px);
+      background-size: 72px 72px;
+      mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.26), transparent 74%);
+      opacity: 0.34;
+    }
+
+    .shell::after {
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.04), transparent 18%, transparent 82%, rgba(255, 255, 255, 0.02));
+      opacity: 0.5;
+    }
+
+    .topbar {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 20px;
+      padding: 28px 32px 22px;
+      border-bottom: 1px solid var(--border);
+      background: linear-gradient(180deg, rgba(9, 16, 27, 0.98), rgba(9, 16, 27, 0.74));
+      backdrop-filter: blur(18px);
+    }
+
+    .brand {
+      display: flex;
+      align-items: flex-start;
+      gap: 16px;
+      min-width: 0;
+    }
+
+    .mark {
+      flex: none;
+      width: 54px;
+      height: 54px;
+      border-radius: 18px;
+      background:
+        radial-gradient(circle at 30% 24%, rgba(255, 255, 255, 0.36), transparent 26%),
+        linear-gradient(135deg, rgba(73, 214, 193, 0.95), rgba(106, 183, 255, 0.9));
+      box-shadow: 0 18px 28px rgba(73, 214, 193, 0.16);
+      position: relative;
+    }
+
+    .mark::after {
+      content: "";
+      position: absolute;
+      inset: 14px;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.42);
+    }
+
+    .title-wrap { min-width: 0; }
+
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 8px;
+      padding: 7px 12px;
+      border-radius: var(--radius-pill);
+      border: 1px solid rgba(73, 214, 193, 0.2);
+      background: rgba(73, 214, 193, 0.08);
+      color: #bff6ec;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+    }
+
+    .eyebrow::before {
+      content: "";
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--primary);
+      box-shadow: 0 0 0 4px rgba(73, 214, 193, 0.18);
+    }
+
+    h1 {
+      margin: 0;
+      font-family: var(--font-display);
+      font-size: clamp(24px, 2.3vw, 34px);
+      line-height: 1.12;
+      letter-spacing: 0.01em;
+    }
+
+    .subtitle {
+      margin-top: 10px;
+      max-width: 78ch;
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    .header-meta {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 14px;
+      border-radius: var(--radius-pill);
+      border: 1px solid var(--border);
+      background: rgba(13, 24, 39, 0.72);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .chip span { color: var(--muted); font-weight: 500; }
+    .chip.good { border-color: rgba(116, 226, 155, 0.24); background: rgba(116, 226, 155, 0.08); color: #b7f3cc; }
+    .chip.bad { border-color: rgba(255, 127, 141, 0.24); background: rgba(255, 127, 141, 0.08); color: #ffbac3; }
+    .chip.accent { border-color: rgba(73, 214, 193, 0.24); background: rgba(73, 214, 193, 0.08); color: var(--primary); }
+
+    .content {
+      position: relative;
+      z-index: 1;
+      display: grid;
+      grid-template-columns: minmax(0, 1.72fr) 412px;
+      gap: 18px;
+      padding: 18px;
+    }
+
+    .workspace {
+      display: grid;
+      grid-template-rows: auto auto minmax(0, 1fr) auto;
+      gap: 16px;
+      min-width: 0;
+    }
+
+    .toolbar,
+    .board-tabs,
+    .statusbar,
+    .side-panel,
+    .info-panel,
+    .canvas-card,
+    .summary-card,
+    .showcase-card,
+    .token-card,
+    .sample-panel {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-xl);
+      background: linear-gradient(180deg, rgba(17, 30, 48, 0.88), rgba(11, 20, 32, 0.94));
+      backdrop-filter: blur(14px);
+      box-shadow: var(--shadow-soft);
+    }
+
+    .section-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 14px;
+      margin-bottom: 16px;
+    }
+
+    .section-title {
+      display: grid;
+      gap: 6px;
+    }
+
+    .section-title h2,
+    .section-title h3 {
+      margin: 0;
+      font-family: var(--font-display);
+      letter-spacing: 0.01em;
+    }
+
+    .section-title h2 { font-size: 20px; }
+    .section-title h3 { font-size: 17px; }
+
+    .section-title p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.55;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 11px;
+      border-radius: var(--radius-pill);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      background: rgba(255, 255, 255, 0.04);
+      color: #d9e7f6;
+      font-size: 12px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 14px;
+      overflow: auto;
+    }
+
+    .toolbar-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .btn,
+    .tab-btn,
+    .mini-btn,
+    .mode-btn,
+    .legend-btn {
+      border: 1px solid transparent;
+      border-radius: 14px;
+      color: var(--text);
+      background: rgba(255, 255, 255, 0.03);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 650;
+      transition: transform 180ms ease, border-color 180ms ease, background 180ms ease, box-shadow 180ms ease;
+      cursor: default;
+    }
+
+    .btn,
+    .mini-btn,
+    .legend-btn,
+    .mode-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 12px 14px;
+      min-height: 44px;
+    }
+
+    .mini-btn { padding: 9px 12px; min-height: 38px; border-radius: 12px; }
+    .mode-btn { min-height: 36px; padding: 8px 12px; }
+
+    .btn svg,
+    .mini-btn svg,
+    .legend-btn svg {
+      width: 16px;
+      height: 16px;
+      flex: none;
+      fill: currentColor;
+      opacity: 0.92;
+    }
+
+    .btn.primary,
+    .legend-btn.primary,
+    .mode-btn.primary {
+      background: linear-gradient(135deg, rgba(73, 214, 193, 0.18), rgba(106, 183, 255, 0.16));
+      border-color: rgba(73, 214, 193, 0.25);
+      box-shadow: 0 0 0 1px rgba(73, 214, 193, 0.08) inset;
+    }
+
+    .btn.warn,
+    .legend-btn.warn {
+      background: rgba(255, 176, 92, 0.1);
+      border-color: rgba(255, 176, 92, 0.22);
+      color: #ffd6a6;
+    }
+
+    .btn.danger {
+      background: rgba(255, 127, 141, 0.1);
+      border-color: rgba(255, 127, 141, 0.22);
+      color: #ffb8c2;
+    }
+
+    .btn:hover,
+    .tab-btn:hover,
+    .mini-btn:hover,
+    .mode-btn:hover,
+    .legend-btn:hover {
+      transform: translateY(-1px);
+      border-color: var(--border-strong);
+      background: rgba(255, 255, 255, 0.06);
+    }
+
+    .btn.active,
+    .tab-btn.active,
+    .mini-btn.active,
+    .mode-btn.active,
+    .legend-btn.active {
+      border-color: rgba(73, 214, 193, 0.34);
+      background: rgba(73, 214, 193, 0.14);
+      box-shadow: 0 0 0 1px rgba(73, 214, 193, 0.08) inset;
+    }
+
+    .board-tabs {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 12px;
+      overflow: auto;
+    }
+
+    .tab-btn {
+      display: inline-flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 4px;
+      min-width: 176px;
+      padding: 14px 16px;
+      text-align: left;
+    }
+
+    .tab-btn strong { font-size: 14px; line-height: 1.1; }
+    .tab-btn small { color: var(--muted); font-size: 12px; font-weight: 500; }
+
+    .canvas-card {
+      position: relative;
+      min-height: 760px;
+      padding: 18px;
+      overflow: hidden;
+    }
+
+    .canvas-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 14px;
+    }
+
+    .canvas-head p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .canvas-tools {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .canvas-stage {
+      position: relative;
+      display: grid;
+      place-items: center;
+      min-height: 668px;
+      border-radius: 24px;
+      border: 1px solid rgba(161, 188, 220, 0.12);
+      background:
+        radial-gradient(circle at 16% 18%, rgba(73, 214, 193, 0.08), transparent 18%),
+        radial-gradient(circle at 78% 16%, rgba(106, 183, 255, 0.09), transparent 18%),
+        linear-gradient(180deg, rgba(7, 13, 22, 0.8), rgba(10, 18, 29, 0.96));
+      overflow: hidden;
+    }
+
+    .canvas-stage::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background:
+        linear-gradient(rgba(155, 183, 214, 0.07) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(155, 183, 214, 0.07) 1px, transparent 1px);
+      background-size: 34px 34px;
+      opacity: 0.3;
+      mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.7), transparent 100%);
+    }
+
+    .board-viewport {
+      position: relative;
+      width: min(100%, 1040px);
+      aspect-ratio: 1.6 / 1;
+      padding: 34px;
+      display: grid;
+      place-items: center;
+    }
+
+    .sheet-frame {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      border-radius: 22px;
+      border: 1px solid rgba(243, 246, 252, 0.2);
+      background:
+        linear-gradient(180deg, rgba(245, 248, 255, 0.98), rgba(231, 237, 247, 0.98)),
+        linear-gradient(135deg, #f5f8ff, #dfe8f4);
+      box-shadow: 0 22px 70px rgba(0, 0, 0, 0.36);
+      overflow: hidden;
+    }
+
+    .sheet-frame::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background:
+        linear-gradient(rgba(58, 76, 101, 0.08) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(58, 76, 101, 0.08) 1px, transparent 1px);
+      background-size: 38px 38px;
+      opacity: 0.65;
+    }
+
+    .sheet-glow {
+      position: absolute;
+      inset: 18px;
+      border-radius: 20px;
+      border: 1.5px dashed rgba(73, 214, 193, 0.56);
+      background: linear-gradient(180deg, rgba(73, 214, 193, 0.03), transparent);
+      pointer-events: none;
+    }
+
+    .sheet-label,
+    .dimension-tag,
+    .canvas-badge,
+    .node-label,
+    .legend,
+    .floating-help {
+      position: absolute;
+      z-index: 3;
+      backdrop-filter: blur(10px);
+    }
+
+    .sheet-label {
+      top: 18px;
+      left: 18px;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 12px;
+      border-radius: 14px;
+      background: rgba(8, 15, 25, 0.76);
+      color: #eaf4ff;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      box-shadow: 0 10px 22px rgba(0, 0, 0, 0.24);
+    }
+
+    .sheet-label span { color: #90f0de; }
+
+    .dimension-tag {
+      top: 18px;
+      right: 18px;
+      padding: 9px 12px;
+      border-radius: 14px;
+      background: rgba(8, 15, 25, 0.76);
+      color: #d7e5f7;
+      font-size: 12px;
+      font-weight: 650;
+    }
+
+    .board-boundary {
+      position: absolute;
+      left: 9%;
+      right: 10%;
+      top: 11%;
+      bottom: 10%;
+      border-radius: 18px;
+      border: 1px solid rgba(31, 45, 65, 0.34);
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.28), rgba(255, 255, 255, 0.13));
+      box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.12) inset;
+      overflow: hidden;
+    }
+
+    .part {
+      position: absolute;
+      border-radius: 14px;
+      border: 2px solid rgba(11, 19, 29, 0.18);
+      box-shadow: 0 10px 22px rgba(6, 11, 18, 0.18);
+      display: grid;
+      place-items: center;
+      color: rgba(255, 255, 255, 0.94);
+      font-weight: 700;
+      font-size: 13px;
+      text-shadow: 0 1px 1px rgba(0, 0, 0, 0.2);
+    }
+
+    .part::after {
+      content: attr(data-code);
+      padding: 6px 10px;
+      border-radius: 999px;
+      background: rgba(6, 13, 21, 0.34);
+      backdrop-filter: blur(10px);
+    }
+
+    .part.a { background: linear-gradient(135deg, #49d6c1, #1ea6c4); }
+    .part.b { background: linear-gradient(135deg, #f7c56b, #f08d54); }
+    .part.c { background: linear-gradient(135deg, #7ac9ff, #4977ff); }
+    .part.d { background: linear-gradient(135deg, #8d9eff, #6e7aff); }
+    .part.e { background: linear-gradient(135deg, #74e29b, #4bbd91); }
+
+    .part.selected {
+      border-color: rgba(255, 255, 255, 0.92);
+      box-shadow: 0 0 0 3px rgba(73, 214, 193, 0.22), 0 18px 28px rgba(0, 0, 0, 0.22);
+    }
+
+    .part.shadow {
+      background: rgba(73, 214, 193, 0.18);
+      border-style: dashed;
+      border-color: rgba(73, 214, 193, 0.72);
+      box-shadow: none;
+    }
+
+    .hole {
+      position: absolute;
+      width: 74px;
+      height: 74px;
+      border-radius: 22px;
+      border: 2px dashed rgba(76, 93, 117, 0.6);
+      background: rgba(255, 255, 255, 0.14);
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.28);
+    }
+
+    .node-label {
+      padding: 6px 9px;
+      border-radius: 999px;
+      background: rgba(8, 15, 25, 0.78);
+      color: #f1f7ff;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.18);
+    }
+
+    .node-label.muted { color: #b6c7db; font-weight: 600; }
+
+    .legend {
+      right: 18px;
+      bottom: 18px;
+      display: grid;
+      gap: 8px;
+      min-width: 242px;
+      padding: 14px;
+      border-radius: 18px;
+      background: rgba(8, 15, 25, 0.76);
+      border: 1px solid rgba(161, 188, 220, 0.12);
+      box-shadow: 0 16px 28px rgba(0, 0, 0, 0.24);
+    }
+
+    .legend-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      color: #d7e2f0;
+      font-size: 12px;
+    }
+
+    .swatch {
+      width: 16px;
+      height: 16px;
+      border-radius: 5px;
+      box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.04);
+      flex: none;
+    }
+
+    .swatch.main { background: linear-gradient(135deg, #49d6c1, #1ea6c4); }
+    .swatch.alt { background: linear-gradient(135deg, #f7c56b, #f08d54); }
+    .swatch.warn { background: linear-gradient(135deg, #ff7f8d, #f7c56b); }
+    .swatch.dim { background: linear-gradient(135deg, #7e8ea8, #5a6b86); }
+
+    .floating-help {
+      top: 22px;
+      right: 22px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: 14px;
+      background: rgba(8, 15, 25, 0.76);
+      border: 1px solid rgba(161, 188, 220, 0.12);
+    }
+
+    .floating-help strong { font-size: 12px; }
+    .floating-help span { color: var(--muted); font-size: 12px; }
+
+    .right-rail {
+      display: grid;
+      grid-template-rows: auto auto auto;
+      gap: 16px;
+      min-width: 0;
+    }
+
+    .side-panel,
+    .info-panel,
+    .summary-card,
+    .showcase-card,
+    .token-card,
+    .sample-panel {
+      padding: 18px;
+    }
+
+    .panel-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 14px;
+      margin-bottom: 16px;
+    }
+
+    .panel-title {
+      display: grid;
+      gap: 6px;
+    }
+
+    .panel-title h3 {
+      margin: 0;
+      font-family: var(--font-display);
+      font-size: 17px;
+    }
+
+    .panel-title p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.5;
+    }
+
+    .pool-group,
+    .detail-list,
+    .sample-list,
+    .timeline,
+    .token-grid,
+    .button-grid,
+    .badge-grid,
+    .table-demo,
+    .paragraphs,
+    .swatch-grid {
+      display: grid;
+      gap: 12px;
+    }
+
+    .group-block {
+      padding: 14px;
+      border-radius: 18px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(161, 188, 220, 0.08);
+    }
+
+    .group-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+
+    .group-name {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      color: var(--text);
+      font-weight: 700;
+      font-size: 13px;
+    }
+
+    .count-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 30px;
+      height: 30px;
+      padding: 0 10px;
+      border-radius: 999px;
+      background: rgba(255, 127, 141, 0.14);
+      border: 1px solid rgba(255, 127, 141, 0.24);
+      color: #ffbac3;
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .count-badge.good {
+      background: rgba(116, 226, 155, 0.14);
+      border-color: rgba(116, 226, 155, 0.22);
+      color: #bbf4cf;
+    }
+
+    .pool-list { display: grid; gap: 10px; }
+
+    .pool-item {
+      display: grid;
+      grid-template-columns: 18px 1fr auto;
+      gap: 12px;
+      align-items: start;
+      padding: 12px;
+      border-radius: 14px;
+      background: rgba(8, 15, 25, 0.58);
+      border: 1px solid rgba(161, 188, 220, 0.1);
+    }
+
+    .pool-marker {
+      width: 18px;
+      height: 18px;
+      margin-top: 2px;
+      border-radius: 6px;
+      background: linear-gradient(135deg, rgba(255, 127, 141, 0.9), rgba(247, 197, 107, 0.84));
+      box-shadow: 0 0 0 4px rgba(255, 127, 141, 0.08);
+    }
+
+    .pool-marker.blue {
+      background: linear-gradient(135deg, rgba(106, 183, 255, 0.92), rgba(73, 214, 193, 0.86));
+      box-shadow: 0 0 0 4px rgba(106, 183, 255, 0.08);
+    }
+
+    .pool-content strong {
+      display: block;
+      margin-bottom: 5px;
+      font-size: 13px;
+    }
+
+    .pool-content p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.5;
+    }
+
+    .pool-meta {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 6px;
+      color: var(--muted-2);
+      font-size: 11px;
+      white-space: nowrap;
+    }
+
+    .info-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .metric {
+      padding: 14px;
+      border-radius: 18px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(161, 188, 220, 0.08);
+      min-width: 0;
+    }
+
+    .metric .label {
+      color: var(--muted);
+      font-size: 12px;
+      margin-bottom: 10px;
+    }
+
+    .metric .value {
+      font-family: var(--font-display);
+      font-size: 24px;
+      line-height: 1;
+      letter-spacing: 0.01em;
+    }
+
+    .metric .desc {
+      margin-top: 8px;
+      color: var(--muted-2);
+      font-size: 12px;
+      line-height: 1.4;
+    }
+
+    .detail-list { margin-bottom: 14px; }
+
+    .detail-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 12px;
+      border-radius: 14px;
+      background: rgba(8, 15, 25, 0.5);
+      border: 1px solid rgba(161, 188, 220, 0.08);
+      font-size: 12px;
+    }
+
+    .detail-row span { color: var(--muted); }
+    .detail-row strong { font-weight: 700; }
+
+    .timeline-item {
+      display: grid;
+      grid-template-columns: 12px 1fr;
+      gap: 10px;
+      align-items: start;
+    }
+
+    .dot {
+      width: 12px;
+      height: 12px;
+      margin-top: 3px;
+      border-radius: 50%;
+      background: var(--primary);
+      box-shadow: 0 0 0 4px rgba(73, 214, 193, 0.1);
+    }
+
+    .timeline-item:nth-child(2) .dot { background: var(--accent); box-shadow: 0 0 0 4px rgba(247, 197, 107, 0.1); }
+    .timeline-item:nth-child(3) .dot { background: var(--danger); box-shadow: 0 0 0 4px rgba(255, 127, 141, 0.1); }
+
+    .timeline-item p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.5;
+    }
+
+    .statusbar {
+      display: grid;
+      grid-template-columns: 1fr auto auto;
+      gap: 14px;
+      align-items: center;
+      padding: 14px 16px;
+    }
+
+    .status-group {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      min-width: 0;
+    }
+
+    .status-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 9px 12px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(161, 188, 220, 0.1);
+      font-size: 12px;
+      color: #dde9f8;
+      white-space: nowrap;
+    }
+
+    .status-chip em { font-style: normal; color: var(--muted); }
+    .status-chip.good { border-color: rgba(116, 226, 155, 0.2); background: rgba(116, 226, 155, 0.08); }
+    .status-chip.warn { border-color: rgba(255, 176, 92, 0.2); background: rgba(255, 176, 92, 0.08); }
+    .status-chip.accent { border-color: rgba(73, 214, 193, 0.18); background: rgba(73, 214, 193, 0.08); }
+
+    .kbd {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 26px;
+      height: 26px;
+      padding: 0 8px;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      color: #eaf2fb;
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .footer-right {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .sample-panel .sample-grid,
+    .token-grid,
+    .button-grid,
+    .badge-grid,
+    .swatch-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .sample-card,
+    .token-item,
+    .table-row,
+    .note-card {
+      padding: 14px;
+      border-radius: 16px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(161, 188, 220, 0.08);
+    }
+
+    .sample-card h4,
+    .token-item h4,
+    .note-card h4 {
+      margin: 0 0 6px;
+      font-size: 13px;
+    }
+
+    .sample-card p,
+    .token-item p,
+    .note-card p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.5;
+    }
+
+    .swatch-grid {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+
+    .swatch-card {
+      padding: 14px;
+      border-radius: 16px;
+      border: 1px solid rgba(161, 188, 220, 0.08);
+      background: rgba(255, 255, 255, 0.03);
+    }
+
+    .swatch-box {
+      height: 64px;
+      border-radius: 14px;
+      margin-bottom: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .swatch-card strong { display: block; margin-bottom: 4px; font-size: 13px; }
+    .swatch-card span { color: var(--muted); font-size: 12px; }
+
+    .swatch-box.bg { background: linear-gradient(180deg, #08111d, #060d18); }
+    .swatch-box.surface { background: rgba(255, 255, 255, 0.04); }
+    .swatch-box.primary { background: linear-gradient(135deg, rgba(73, 214, 193, 0.94), rgba(106, 183, 255, 0.92)); }
+    .swatch-box.accent { background: linear-gradient(135deg, rgba(247, 197, 107, 0.94), rgba(255, 176, 92, 0.9)); }
+    .swatch-box.danger { background: linear-gradient(135deg, rgba(255, 127, 141, 0.92), rgba(247, 197, 107, 0.88)); }
+    .swatch-box.success { background: linear-gradient(135deg, rgba(116, 226, 155, 0.92), rgba(73, 214, 193, 0.9)); }
+    .swatch-box.line { background: linear-gradient(180deg, var(--border), rgba(255, 255, 255, 0.03)); }
+    .swatch-box.text { background: linear-gradient(180deg, var(--text), var(--muted)); }
+
+    .chips-line,
+    .badge-line,
+    .button-line,
+    .table-line,
+    .type-line {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: var(--radius-pill);
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .badge::before {
+      content: "";
+      display: block;
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: currentColor;
+    }
+
+    .badge.queued { background: rgba(161, 188, 220, 0.12); color: #9bbdd8; }
+    .badge.running { background: rgba(106, 183, 255, 0.13); color: #8ecaff; }
+    .badge.success { background: rgba(116, 226, 155, 0.12); color: #9cf5bb; }
+    .badge.failed { background: rgba(255, 127, 141, 0.12); color: #ffb8c2; }
+    .badge.cancelled { background: rgba(247, 197, 107, 0.1); color: #f7d88a; }
+    .badge.cancelling { background: rgba(247, 197, 107, 0.08); color: #f0c97a; border: 1px dashed rgba(247, 197, 107, 0.3); }
+
+    .table-line {
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .table-row {
+      display: grid;
+      grid-template-columns: 120px 1fr 120px;
+      gap: 10px;
+      align-items: center;
+      font-size: 12px;
+    }
+
+    .table-row span { color: var(--muted); }
+    .table-row strong { font-weight: 700; }
+
+    .json-block {
+      background: rgba(5, 12, 20, 0.7);
+      border: 1px solid rgba(161, 188, 220, 0.1);
+      border-radius: var(--radius-sm);
+      padding: 14px 16px;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      line-height: 1.65;
+      color: #c2d8f0;
+      overflow: auto;
+      white-space: pre;
+    }
+
+    .json-key { color: #6ab7ff; }
+    .json-str { color: #8ff1df; }
+    .json-num { color: #f7c56b; }
+    .json-bool { color: #ff9faa; }
+    .json-null { color: var(--muted); }
+
+    .type-line .type-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 9px 12px;
+      border-radius: 14px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(161, 188, 220, 0.08);
+      font-size: 12px;
+      color: #dfeaf7;
+    }
+
+    .type-chip code {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: #8ecaff;
+    }
+
+    .sample-list {
+      gap: 10px;
+    }
+
+    .sample-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 12px;
+      border-radius: 14px;
+      background: rgba(8, 15, 25, 0.5);
+      border: 1px solid rgba(161, 188, 220, 0.08);
+      font-size: 12px;
+    }
+
+    .sample-row span { color: var(--muted); }
+
+    .sample-row strong {
+      font-weight: 700;
+      color: #edf5ff;
+    }
+
+    .note-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .note-card.highlight {
+      border-color: rgba(73, 214, 193, 0.18);
+      background: rgba(73, 214, 193, 0.05);
+    }
+
+    .note-card.warn {
+      border-color: rgba(255, 176, 92, 0.18);
+      background: rgba(255, 176, 92, 0.05);
+    }
+
+    .section {
+      margin-top: 18px;
+    }
+
+    .guide-list {
+      display: grid;
+      gap: 10px;
+    }
+
+    .guide-item {
+      display: grid;
+      grid-template-columns: 18px 1fr;
+      gap: 10px;
+      align-items: start;
+      padding: 12px 0;
+      border-top: 1px solid rgba(161, 188, 220, 0.08);
+    }
+
+    .guide-item:first-child { border-top: none; }
+
+    .guide-marker {
+      width: 18px;
+      height: 18px;
+      margin-top: 2px;
+      border-radius: 6px;
+      background: linear-gradient(135deg, rgba(73, 214, 193, 0.9), rgba(106, 183, 255, 0.84));
+      box-shadow: 0 0 0 4px rgba(73, 214, 193, 0.08);
+    }
+
+    .guide-item h4 {
+      margin: 0 0 4px;
+      font-size: 13px;
+    }
+
+    .guide-item p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.5;
+    }
+
+    .footer {
+      position: relative;
+      z-index: 1;
+      padding: 0 18px 18px;
+      color: var(--muted-2);
+      font-size: 12px;
+    }
+
+    .footer .footer-card {
+      padding: 14px 16px;
+      border-radius: 18px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(161, 188, 220, 0.08);
+      line-height: 1.6;
+    }
+
+    .footer strong { color: #dce9f7; }
+
+    @media (max-width: 1420px) {
+      .content { grid-template-columns: minmax(0, 1fr); }
+
+      .right-rail {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        grid-template-rows: auto auto;
+      }
+
+      .summary-card { grid-column: 1 / -1; }
+      .canvas-card { min-height: 700px; }
+    }
+
+    @media (max-width: 980px) {
+      body { padding: 12px; }
+
+      .shell { border-radius: 24px; }
+      .topbar, .content { padding-left: 14px; padding-right: 14px; }
+
+      .topbar {
+        flex-direction: column;
+        align-items: flex-start;
+      }
+
+      .header-meta { justify-content: flex-start; }
+      .toolbar, .board-tabs, .statusbar { border-radius: 22px; }
+      .right-rail { grid-template-columns: 1fr; }
+      .info-grid, .note-grid, .swatch-grid, .sample-panel .sample-grid, .token-grid { grid-template-columns: 1fr; }
+      .statusbar { grid-template-columns: 1fr; }
+      .footer-right { justify-content: flex-start; }
+      .board-viewport {
+        aspect-ratio: auto;
+        min-height: 560px;
+        padding: 18px;
+      }
+      .canvas-card { min-height: 620px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="mark" aria-hidden="true"></div>
+        <div class="title-wrap">
+          <div class="eyebrow">UI Style Guide</div>
+          <h1>套料算法服务 · 标准界面风格参考</h1>
+          <div class="subtitle">
+            该页面从现有原型中提炼出统一的视觉语言、组件规范和响应式规则，供后续页面、原型和实现复用。
+          </div>
+        </div>
+      </div>
+      <div class="header-meta">
+        <div class="chip accent"><span>适用</span> 结果编辑 / 集成测试 / 结果查看</div>
+        <div class="chip good"><span>基调</span> 深色玻璃拟态</div>
+        <div class="chip"><span>主色</span> 青绿 + 蓝</div>
+        <div class="chip bad"><span>告警</span> 仅用于失败态</div>
+      </div>
+    </header>
+
+    <section class="content">
+      <div class="workspace">
+        <section class="toolbar" aria-label="标准操作栏示例">
+          <div class="toolbar-group">
+            <button class="btn active primary" type="button">主操作</button>
+            <button class="btn" type="button">次操作</button>
+            <button class="btn warn" type="button">警告操作</button>
+            <button class="btn danger" type="button">破坏操作</button>
+          </div>
+          <div class="toolbar-group">
+            <button class="mini-btn active" type="button"><span class="kbd">Z</span> 撤销</button>
+            <button class="mini-btn" type="button"><span class="kbd">Y</span> 重做</button>
+            <button class="mini-btn primary" type="button"><span class="kbd">Ctrl</span> 导出</button>
+          </div>
+        </section>
+
+        <section class="board-tabs" aria-label="页面标签示例">
+          <button class="tab-btn active" type="button">
+            <strong>工作台 A</strong>
+            <small>主要内容区 / 高优先级</small>
+          </button>
+          <button class="tab-btn" type="button">
+            <strong>工作台 B</strong>
+            <small>信息区 / 结果区 / 列表区</small>
+          </button>
+          <button class="tab-btn" type="button">
+            <strong>工作台 C</strong>
+            <small>工具区 / 监控区 / 日志区</small>
+          </button>
+        </section>
+
+        <section class="canvas-card">
+          <div class="canvas-head">
+            <div class="section-title">
+              <h2>Canvas / 主视图规范</h2>
+              <p>统一采用深色舞台、浅色工作面、固定留白、清晰边界和少量高亮色，避免喧宾夺主。</p>
+            </div>
+            <div class="canvas-tools">
+              <button class="mini-btn active" type="button">选中</button>
+              <button class="mini-btn" type="button">平移</button>
+              <button class="mini-btn" type="button">缩放</button>
+            </div>
+          </div>
+
+          <div class="canvas-stage">
+            <div class="floating-help">
+              <strong>推荐层级</strong>
+              <span>容器 → 舞台 → 内容 → 标注</span>
+            </div>
+
+            <div class="board-viewport">
+              <div class="sheet-frame">
+                <div class="sheet-label"><span>Sheet-01</span> · 2440 × 1220 mm</div>
+                <div class="dimension-tag">比例 1:2.8 · 留边 10 mm</div>
+                <div class="sheet-glow"></div>
+
+                <div class="board-boundary">
+                  <div class="part a" style="left: 7%; top: 10%; width: 23%; height: 18%;" data-code="M-01"></div>
+                  <div class="part b selected" style="left: 33%; top: 12%; width: 20%; height: 29%; transform: rotate(-8deg);" data-code="M-02"></div>
+                  <div class="part c" style="left: 57%; top: 11%; width: 18%; height: 22%; transform: rotate(12deg);" data-code="M-03"></div>
+                  <div class="part d" style="left: 14%; top: 42%; width: 20%; height: 17%;" data-code="M-04"></div>
+                  <div class="part e" style="left: 42%; top: 48%; width: 28%; height: 16%; transform: rotate(-4deg);" data-code="M-05"></div>
+                  <div class="part shadow" style="left: 68%; top: 56%; width: 16%; height: 18%; transform: rotate(18deg);" data-code="拖拽影子"></div>
+
+                  <div class="hole" style="left: 28%; top: 66%;"></div>
+                  <div class="hole" style="left: 77%; top: 24%;"></div>
+                  <div class="hole" style="left: 77%; top: 64%;"></div>
+
+                  <div class="node-label" style="left: 18px; bottom: 18px;">原点：左下角</div>
+                  <div class="node-label muted" style="right: 18px; bottom: 18px;">软校验：越界、重叠、留边禁区</div>
+                  <div class="node-label" style="left: 26%; top: 25%;">选中零件 · MOVE_PART</div>
+                  <div class="node-label muted" style="left: 58%; top: 39%;">孔洞区域</div>
+                </div>
+
+                <div class="legend">
+                  <div class="legend-row"><span style="display:flex;align-items:center;gap:10px;"><span class="swatch main"></span> 主数据</span><strong>稳定哈希色</strong></div>
+                  <div class="legend-row"><span style="display:flex;align-items:center;gap:10px;"><span class="swatch alt"></span> 重要提示</span><strong>高对比</strong></div>
+                  <div class="legend-row"><span style="display:flex;align-items:center;gap:10px;"><span class="swatch warn"></span> 警告 / 失败</span><strong>限量使用</strong></div>
+                  <div class="legend-row"><span style="display:flex;align-items:center;gap:10px;"><span class="swatch dim"></span> 次级说明</span><strong>弱化呈现</strong></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="statusbar" aria-label="状态栏规范">
+          <div class="status-group">
+            <div class="status-chip accent"><em>状态</em> 在线</div>
+            <div class="status-chip good"><em>结果</em> SUCCESS</div>
+            <div class="status-chip"><em>任务</em> NEST-001</div>
+            <div class="status-chip warn"><em>告警</em> 1 条软提示</div>
+          </div>
+          <div class="footer-right">
+            <div class="status-chip"><em>撤销栈</em> 04</div>
+            <div class="status-chip"><em>重做栈</em> 01</div>
+          </div>
+          <div class="footer-right">
+            <div class="status-chip"><em>快捷键</em> <span class="kbd">Space</span> 平移</div>
+            <div class="status-chip"><em>导出</em> 仅外部业务系统</div>
+          </div>
+        </section>
+
+        <section class="sample-panel">
+          <div class="panel-head">
+            <div class="panel-title">
+              <h3>组件语气</h3>
+              <p>按钮、标签、状态、表格和信息块的统一表现方式。</p>
+            </div>
+            <div class="pill">推荐规范</div>
+          </div>
+          <div class="sample-grid">
+            <div class="sample-card">
+              <h4>按钮</h4>
+              <p>主按钮用于提交/保存；次按钮用于查看/切换；危险按钮用于删除/取消。</p>
+            </div>
+            <div class="sample-card">
+              <h4>状态牌</h4>
+              <p>使用小号圆角胶囊，字段名弱化，状态值强化；仅在必要时使用颜色。</p>
+            </div>
+            <div class="sample-card">
+              <h4>表格</h4>
+              <p>表头更轻，行间距更松，悬浮态仅作边界提示，不做强烈底色干扰。</p>
+            </div>
+            <div class="sample-card">
+              <h4>卡片</h4>
+              <p>统一使用轻微透明面板和细边框，卡片内部再做层次拆分。</p>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <aside class="right-rail">
+        <section class="side-panel">
+          <div class="panel-head">
+            <div class="panel-title">
+              <h3>色彩令牌</h3>
+              <p>主色以青绿和蓝色为主，辅助色只用于强调和状态，不承载大量语义。</p>
+            </div>
+            <div class="pill">tokens</div>
+          </div>
+
+          <div class="swatch-grid">
+            <div class="swatch-card"><div class="swatch-box bg"></div><strong>背景</strong><span>#08111d / #060d18</span></div>
+            <div class="swatch-card"><div class="swatch-box surface"></div><strong>表面</strong><span>rgba(255,255,255,0.04)</span></div>
+            <div class="swatch-card"><div class="swatch-box primary"></div><strong>主强调</strong><span>#49d6c1 / #6ab7ff</span></div>
+            <div class="swatch-card"><div class="swatch-box accent"></div><strong>辅助强调</strong><span>#f7c56b / #ffb25c</span></div>
+            <div class="swatch-card"><div class="swatch-box success"></div><strong>成功</strong><span>#74e29b</span></div>
+            <div class="swatch-card"><div class="swatch-box danger"></div><strong>失败</strong><span>#ff7f8d</span></div>
+            <div class="swatch-card"><div class="swatch-box line"></div><strong>边界</strong><span>rgba(161,188,220,0.12)</span></div>
+            <div class="swatch-card"><div class="swatch-box text"></div><strong>文字</strong><span>#e9f2fb / #8ba4c0</span></div>
+          </div>
+        </section>
+
+        <section class="info-panel">
+          <div class="panel-head">
+            <div class="panel-title">
+              <h3>排版与层级</h3>
+              <p>标题要更有存在感，正文要克制，辅助信息始终退后一级。</p>
+            </div>
+            <div class="pill">type scale</div>
+          </div>
+
+          <div class="type-line">
+            <div class="type-chip"><code>H1</code> 24~34px / Display</div>
+            <div class="type-chip"><code>H2</code> 18~20px / Display</div>
+            <div class="type-chip"><code>Body</code> 13~14px / Body</div>
+            <div class="type-chip"><code>Mono</code> 11~12px / Code</div>
+          </div>
+
+          <div class="detail-list" style="margin-top: 14px;">
+            <div class="detail-row"><span>Display Font</span><strong>Bahnschrift / Segoe UI Variable Display</strong></div>
+            <div class="detail-row"><span>Body Font</span><strong>Segoe UI Variable Text</strong></div>
+            <div class="detail-row"><span>Mono Font</span><strong>Cascadia Code / Consolas</strong></div>
+            <div class="detail-row"><span>行高</span><strong>1.45 ~ 1.65</strong></div>
+          </div>
+
+          <div class="timeline">
+            <div class="timeline-item"><div class="dot"></div><p>标题：短、硬、可扫描，优先表达模块名或动作名。</p></div>
+            <div class="timeline-item"><div class="dot"></div><p>说明：尽量一句话说清，不写长段落。</p></div>
+            <div class="timeline-item"><div class="dot"></div><p>代码值：枚举、ID、URL、请求体字段统一使用等宽字体。</p></div>
+          </div>
+        </section>
+
+        <section class="summary-card">
+          <div class="panel-head">
+            <div class="panel-title">
+              <h3>交互与响应式</h3>
+              <p>原型已验证的布局策略收敛为三个明确断点。</p>
+            </div>
+            <div class="pill">layout</div>
+          </div>
+
+          <div class="detail-list">
+            <div class="detail-row"><span>宽屏</span><strong>信息区 / 工作区左右布局</strong></div>
+            <div class="detail-row"><span>中屏</span><strong>右侧信息区下沉为下方栏</strong></div>
+            <div class="detail-row"><span>窄屏</span><strong>单列堆叠，工具条自动换行</strong></div>
+            <div class="detail-row"><span>Canvas</span><strong>保持固定视觉容器，不随编辑区缩放</strong></div>
+          </div>
+
+          <div class="guide-list">
+            <div class="guide-item"><div class="guide-marker"></div><div><h4>Hover</h4><p>仅加亮边框和轻微上浮，避免大面积变色。</p></div></div>
+            <div class="guide-item"><div class="guide-marker"></div><div><h4>Selected</h4><p>使用青绿描边 + 轻投影，强调当前对象。</p></div></div>
+            <div class="guide-item"><div class="guide-marker"></div><div><h4>Danger</h4><p>删除、失败、拒绝只用红色系，不再混用橙色。</p></div></div>
+          </div>
+        </section>
+      </aside>
+    </section>
+
+    <section class="content" style="padding-top: 0; grid-template-columns: 1fr;">
+      <section class="showcase-card">
+        <div class="section-head">
+          <div class="section-title">
+            <h2>组件规范总表</h2>
+            <p>下表给出后续页面复用时的默认语气和语义映射，优先保持一致而不是追求每页风格变化。</p>
+          </div>
+          <div class="pill">reference</div>
+        </div>
+
+        <div class="table-line">
+          <div class="table-row"><span>主按钮</span><strong>提交、保存、导出、确认</strong><strong>青绿底</strong></div>
+          <div class="table-row"><span>次按钮</span><strong>切换、查看、刷新、复制</strong><strong>低对比表面</strong></div>
+          <div class="table-row"><span>危险按钮</span><strong>删除、取消、丢弃</strong><strong>红色系</strong></div>
+          <div class="table-row"><span>标签 / Chip</span><strong>任务状态、请求状态、筛选态</strong><strong>胶囊圆角</strong></div>
+          <div class="table-row"><span>数据表</span><strong>任务历史、板材列表、工件列表</strong><strong>行高更松</strong></div>
+          <div class="table-row"><span>JSON 块</span><strong>请求、响应、结果结构</strong><strong>等宽字体</strong></div>
+        </div>
+      </section>
+
+      <section class="content" style="grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 0; gap: 18px; margin-top: 18px;">
+        <section class="token-card">
+          <div class="section-head">
+            <div class="section-title">
+              <h2>推荐命名</h2>
+              <p>使用面向域的命名，避免 UI 层名过于泛化。</p>
+            </div>
+          </div>
+          <div class="sample-list">
+            <div class="sample-row"><span>板材卡片</span><strong>Sheet / SheetTab / SheetList</strong></div>
+            <div class="sample-row"><span>工件</span><strong>Workpiece / Part / Placement</strong></div>
+            <div class="sample-row"><span>状态</span><strong>StatusChip / Badge / Timeline</strong></div>
+            <div class="sample-row"><span>编辑命令</span><strong>EditorToolbar / Interaction / History</strong></div>
+          </div>
+        </section>
+
+        <section class="token-card">
+          <div class="section-head">
+            <div class="section-title">
+              <h2>文本规则</h2>
+              <p>控制复制文案的长度和结构，让界面更像产品，而不是演示文稿。</p>
+            </div>
+          </div>
+          <div class="sample-list">
+            <div class="sample-row"><span>标题</span><strong>一句话，表达模块职责</strong></div>
+            <div class="sample-row"><span>描述</span><strong>一句话，表达约束或边界</strong></div>
+            <div class="sample-row"><span>状态值</span><strong>枚举大写，保留系统字段名</strong></div>
+            <div class="sample-row"><span>注释</span><strong>只保留必要解释，不堆叠说明</strong></div>
+          </div>
+        </section>
+      </section>
+
+      <section class="showcase-card" style="margin-top: 18px;">
+        <div class="section-head">
+          <div class="section-title">
+            <h2>Do / Don't</h2>
+            <p>把原型中的有效风格沉淀下来，把容易造成噪音的做法禁止掉。</p>
+          </div>
+        </div>
+        <div class="note-grid">
+          <div class="note-card highlight">
+            <h4>Do</h4>
+            <p>深色背景、玻璃面板、细边框、少量高亮色、明确的层级、可扫描的状态牌。</p>
+          </div>
+          <div class="note-card warn">
+            <h4>Don't</h4>
+            <p>不要用纯白大面板、不要堆太多颜色、不要让阴影和描边同时过重、不要把所有信息都同等强调。</p>
+          </div>
+        </div>
+      </section>
+    </section>
+
+    <section class="footer">
+      <div class="footer-card">
+        <strong>使用建议：</strong>后续新建 UI 原型时，优先沿用本页定义的颜色、字重、半透明面板、圆角和状态表达；只有在页面职责明显不同的时候，才允许改动局部强调色或舞台背景。
+      </div>
+    </section>
+  </main>
+</body>
+</html>

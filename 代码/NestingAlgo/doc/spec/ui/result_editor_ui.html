@@ -1,0 +1,2464 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>结果编辑模块</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #08111d;
+      --bg-deep: #060d18;
+      --surface: rgba(255, 255, 255, 0.04);
+      --surface-2: rgba(255, 255, 255, 0.06);
+      --surface-3: rgba(255, 255, 255, 0.1);
+      --border: rgba(161, 188, 220, 0.12);
+      --border-strong: rgba(161, 188, 220, 0.22);
+      --text: #e9f2fb;
+      --muted: #8ba4c0;
+      --muted-2: #5f7892;
+      --primary: #49d6c1;
+      --primary-2: #6ab7ff;
+      --accent: #f7c56b;
+      --success: #74e29b;
+      --danger: #ff7f8d;
+      --warning: #ffb25c;
+      --shadow: 0 36px 90px rgba(0, 0, 0, 0.44);
+      --shadow-soft: 0 16px 36px rgba(0, 0, 0, 0.22);
+      --radius-xl: 34px;
+      --radius-lg: 24px;
+      --radius-md: 16px;
+      --radius-sm: 12px;
+      --radius-xs: 10px;
+      --radius-pill: 999px;
+      --tool-height: 48px;
+      --font-display: "Bahnschrift", "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+      --font-body: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+      --font-mono: "Cascadia Code", "Fira Code", "Consolas", monospace;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      min-height: 100%;
+      background:
+        radial-gradient(circle at 12% 6%, rgba(73, 214, 193, 0.16), transparent 26%),
+        radial-gradient(circle at 86% 7%, rgba(106, 183, 255, 0.12), transparent 22%),
+        radial-gradient(circle at 70% 82%, rgba(247, 197, 107, 0.08), transparent 18%),
+        linear-gradient(180deg, var(--bg) 0%, var(--bg-deep) 100%);
+      color: var(--text);
+      font-family: var(--font-body);
+      letter-spacing: 0.01em;
+    }
+
+    body {
+      padding: 24px;
+      line-height: 1.55;
+    }
+
+    .shell {
+      position: relative;
+      width: min(100%, 1680px);
+      margin: 0 auto;
+      border-radius: var(--radius-xl);
+      border: 1px solid rgba(167, 197, 229, 0.14);
+      background:
+        linear-gradient(180deg, rgba(10, 18, 30, 0.95), rgba(8, 15, 25, 0.98)),
+        radial-gradient(circle at top, rgba(73, 214, 193, 0.06), transparent 28%);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+
+    .shell::before,
+    .shell::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+    }
+
+    .shell::before {
+      background:
+        linear-gradient(rgba(167, 197, 229, 0.04) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(167, 197, 229, 0.04) 1px, transparent 1px);
+      background-size: 72px 72px;
+      mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.26), transparent 74%);
+      opacity: 0.34;
+    }
+
+    .shell::after {
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.04), transparent 18%, transparent 82%, rgba(255, 255, 255, 0.02));
+      opacity: 0.5;
+    }
+
+    .topbar {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 20px;
+      padding: 28px 32px 22px;
+      border-bottom: 1px solid var(--border);
+      background: linear-gradient(180deg, rgba(9, 16, 27, 0.98), rgba(9, 16, 27, 0.74));
+      backdrop-filter: blur(18px);
+    }
+
+    .brand {
+      display: flex;
+      align-items: flex-start;
+      gap: 16px;
+      min-width: 0;
+    }
+
+    .mark {
+      flex: none;
+      width: 54px;
+      height: 54px;
+      border-radius: 18px;
+      background:
+        radial-gradient(circle at 30% 24%, rgba(255, 255, 255, 0.36), transparent 26%),
+        linear-gradient(135deg, rgba(73, 214, 193, 0.95), rgba(106, 183, 255, 0.9));
+      box-shadow: 0 18px 28px rgba(73, 214, 193, 0.16);
+      position: relative;
+    }
+
+    .mark::after {
+      content: "";
+      position: absolute;
+      inset: 14px;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.42);
+    }
+
+    .title-wrap {
+      min-width: 0;
+    }
+
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 8px;
+      padding: 7px 12px;
+      border-radius: var(--radius-pill);
+      border: 1px solid rgba(73, 214, 193, 0.2);
+      background: rgba(73, 214, 193, 0.08);
+      color: #bff6ec;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+    }
+
+    .eyebrow::before {
+      content: "";
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--primary);
+      box-shadow: 0 0 0 4px rgba(73, 214, 193, 0.18);
+    }
+
+    h1 {
+      margin: 0;
+      font-family: var(--font-display);
+      font-size: clamp(24px, 2.3vw, 34px);
+      line-height: 1.12;
+      letter-spacing: 0.01em;
+    }
+
+    .header-meta {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .chip,
+    .status-chip,
+    .pill,
+    .type-pill,
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      white-space: nowrap;
+    }
+
+    .chip {
+      padding: 10px 14px;
+      border-radius: var(--radius-pill);
+      border: 1px solid var(--border);
+      background: rgba(13, 24, 39, 0.72);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    .chip span,
+    .status-chip em {
+      color: var(--muted);
+      font-style: normal;
+      font-weight: 500;
+    }
+
+    .chip.good,
+    .status-chip.good {
+      border-color: rgba(116, 226, 155, 0.24);
+      background: rgba(116, 226, 155, 0.08);
+      color: #b7f3cc;
+    }
+
+    .chip.bad,
+    .status-chip.bad {
+      border-color: rgba(255, 127, 141, 0.24);
+      background: rgba(255, 127, 141, 0.08);
+      color: #ffbac3;
+    }
+
+    .chip.accent,
+    .status-chip.accent {
+      border-color: rgba(73, 214, 193, 0.24);
+      background: rgba(73, 214, 193, 0.08);
+      color: var(--primary);
+    }
+
+    .content {
+      position: relative;
+      z-index: 1;
+      display: grid;
+      grid-template-columns: minmax(360px, 420px) minmax(0, 1fr);
+      gap: 18px;
+      padding: 18px;
+      align-items: start;
+    }
+
+    .panel {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-xl);
+      background: linear-gradient(180deg, rgba(17, 30, 48, 0.88), rgba(11, 20, 32, 0.94));
+      backdrop-filter: blur(14px);
+      box-shadow: var(--shadow-soft);
+    }
+
+    .info-panel,
+    .visual-panel {
+      overflow: hidden;
+    }
+
+    .panel-pad {
+      padding: 18px;
+    }
+
+    .panel-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 14px;
+      margin-bottom: 16px;
+    }
+
+    .panel-title {
+      display: grid;
+      gap: 6px;
+    }
+
+    .panel-title h2,
+    .panel-title h3 {
+      margin: 0;
+      font-family: var(--font-display);
+      letter-spacing: 0.01em;
+    }
+
+    .panel-title h2 {
+      font-size: 21px;
+    }
+
+    .panel-title h3 {
+      font-size: 17px;
+    }
+
+    .panel-title p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.55;
+    }
+
+    .pill {
+      padding: 8px 11px;
+      border-radius: var(--radius-pill);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      background: rgba(255, 255, 255, 0.04);
+      color: #d9e7f6;
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .info-body {
+      display: grid;
+      gap: 14px;
+    }
+
+    .chip span,
+    .status-chip em {
+      color: var(--muted);
+      font-style: normal;
+      font-weight: 500;
+    }
+
+    .chip.good,
+    .status-chip.good {
+      border-color: rgba(116, 226, 155, 0.24);
+      background: rgba(116, 226, 155, 0.08);
+      color: #b7f3cc;
+    }
+
+    .chip.bad,
+    .status-chip.bad {
+      border-color: rgba(255, 127, 141, 0.24);
+      background: rgba(255, 127, 141, 0.08);
+      color: #ffbac3;
+    }
+
+    .chip.accent,
+    .status-chip.accent {
+      border-color: rgba(73, 214, 193, 0.24);
+      background: rgba(73, 214, 193, 0.08);
+      color: var(--primary);
+    }
+
+    .content {
+      position: relative;
+      z-index: 1;
+      display: grid;
+      grid-template-columns: minmax(360px, 420px) minmax(0, 1fr);
+      gap: 18px;
+      padding: 18px;
+      align-items: start;
+    }
+
+    .panel {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-xl);
+      background: linear-gradient(180deg, rgba(17, 30, 48, 0.88), rgba(11, 20, 32, 0.94));
+      backdrop-filter: blur(14px);
+      box-shadow: var(--shadow-soft);
+    }
+
+    .info-panel,
+    .visual-panel {
+      overflow: hidden;
+    }
+
+    .panel-pad {
+      padding: 18px;
+    }
+
+    .panel-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 14px;
+      margin-bottom: 16px;
+    }
+
+    .panel-title {
+      display: grid;
+      gap: 6px;
+    }
+
+    .panel-title h2,
+    .panel-title h3 {
+      margin: 0;
+      font-family: var(--font-display);
+      letter-spacing: 0.01em;
+    }
+
+    .panel-title h2 {
+      font-size: 21px;
+    }
+
+    .panel-title h3 {
+      font-size: 17px;
+    }
+
+    .panel-title p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.55;
+    }
+
+    .pill {
+      padding: 8px 11px;
+      border-radius: var(--radius-pill);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      background: rgba(255, 255, 255, 0.04);
+      color: #d9e7f6;
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .info-body {
+      display: grid;
+      gap: 0;
+    }
+
+    .info-section {
+      padding: 18px;
+      border-top: 1px solid rgba(161, 188, 220, 0.08);
+    }
+
+    .info-section:first-of-type {
+      border-top: none;
+    }
+
+    .section-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .section-head h3 {
+      margin: 0;
+      font-size: 16px;
+      font-family: var(--font-display);
+    }
+
+    .section-head p {
+      margin: 4px 0 0;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.5;
+    }
+
+    .small-note {
+      color: var(--muted-2);
+      font-size: 11px;
+      line-height: 1.45;
+    }
+
+    .add-sheet-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .field {
+      display: grid;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .field label {
+      color: var(--muted);
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .field input,
+    .field select {
+      min-width: 0;
+      padding: 10px 12px;
+      border-radius: 14px;
+      border: 1px solid rgba(161, 188, 220, 0.16);
+      background: rgba(8, 17, 29, 0.72);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      outline: none;
+      transition: transform 180ms ease, border-color 180ms ease, background 180ms ease, box-shadow 180ms ease;
+    }
+
+    .field input:focus,
+    .field select:focus {
+      border-color: rgba(73, 214, 193, 0.52);
+      box-shadow: 0 0 0 3px rgba(73, 214, 193, 0.08);
+    }
+
+    .table-wrap {
+      border-radius: var(--radius-md);
+      border: 1px solid rgba(161, 188, 220, 0.1);
+      overflow: auto;
+      background: rgba(8, 15, 25, 0.38);
+    }
+
+    .list-window {
+      max-height: clamp(220px, 26vh, 320px);
+      scrollbar-width: thin;
+      scrollbar-color: rgba(106, 183, 255, 0.34) transparent;
+    }
+
+    .list-window::-webkit-scrollbar {
+      width: 10px;
+      height: 10px;
+    }
+
+    .list-window::-webkit-scrollbar-track {
+      background: transparent;
+    }
+
+    .list-window::-webkit-scrollbar-thumb {
+      border-radius: var(--radius-pill);
+      background: rgba(106, 183, 255, 0.24);
+    }
+
+    .data-table {
+      width: 100%;
+      border-collapse: separate;
+      border-spacing: 0;
+      font-size: 12px;
+    }
+
+    .data-table thead th {
+      padding: 11px 12px;
+      text-align: left;
+      color: var(--muted);
+      font-weight: 600;
+      font-size: 11px;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      border-bottom: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.02);
+      position: sticky;
+      top: 0;
+      z-index: 1;
+    }
+
+    .data-table tbody tr {
+      transition: background 0.2s, transform 0.2s;
+      cursor: pointer;
+    }
+
+    .data-table tbody td {
+      padding: 12px;
+      border-bottom: 1px solid rgba(161, 188, 220, 0.07);
+      vertical-align: middle;
+      background: transparent;
+    }
+
+    .data-table tbody tr:hover td {
+      background: rgba(255, 255, 255, 0.02);
+    }
+
+    .data-table tbody tr.active td {
+      background: rgba(73, 214, 193, 0.08);
+    }
+
+    .data-table tbody tr.pinned td {
+      background: rgba(73, 214, 193, 0.13);
+    }
+
+    .data-table tbody tr:last-child td {
+      border-bottom: none;
+    }
+
+    .center {
+      text-align: center;
+    }
+
+    .row-title {
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .row-subtitle {
+      display: block;
+      margin-top: 3px;
+      color: var(--muted-2);
+      font-size: 11px;
+    }
+
+    .badge {
+      padding: 4px 10px;
+      border-radius: var(--radius-pill);
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .badge::before {
+      content: "";
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: currentColor;
+    }
+
+    .badge.running {
+      background: rgba(106, 183, 255, 0.13);
+      color: #8ecaff;
+    }
+
+    .badge.success {
+      background: rgba(116, 226, 155, 0.12);
+      color: #9cf5bb;
+    }
+
+    .badge.warn {
+      background: rgba(247, 197, 107, 0.1);
+      color: #f7d88a;
+    }
+
+    .badge.muted {
+      background: rgba(161, 188, 220, 0.1);
+      color: #9bbdd8;
+    }
+
+    .empty-row td {
+      color: var(--muted);
+      text-align: center;
+      font-style: italic;
+    }
+
+    .finish-wrap {
+      display: grid;
+      gap: 12px;
+    }
+
+    .button-row,
+    .toolbar-line,
+    .status-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      min-height: 44px;
+      padding: 12px 14px;
+      border: 1px solid transparent;
+      border-radius: 14px;
+      color: var(--text);
+      background: rgba(255, 255, 255, 0.03);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 650;
+      cursor: pointer;
+      transition: transform 180ms ease, border-color 180ms ease, background 180ms ease, box-shadow 180ms ease;
+    }
+
+    .btn:hover {
+      transform: translateY(-1px);
+      border-color: var(--border-strong);
+      background: rgba(255, 255, 255, 0.06);
+    }
+
+    .btn.primary {
+      background: linear-gradient(135deg, rgba(73, 214, 193, 0.18), rgba(106, 183, 255, 0.16));
+      border-color: rgba(73, 214, 193, 0.25);
+      box-shadow: 0 0 0 1px rgba(73, 214, 193, 0.08) inset;
+    }
+
+    .btn.warn {
+      background: rgba(255, 176, 92, 0.1);
+      border-color: rgba(255, 176, 92, 0.22);
+      color: #ffd6a6;
+    }
+
+    .btn.ghost {
+      border-color: var(--border);
+      background: rgba(255, 255, 255, 0.03);
+    }
+
+    .btn.is-active {
+      border-color: rgba(247, 197, 107, 0.3);
+      background: rgba(247, 197, 107, 0.12);
+      color: #ffe1aa;
+      box-shadow: 0 0 0 1px rgba(247, 197, 107, 0.12) inset;
+    }
+
+    .btn.big {
+      min-height: 52px;
+      width: 100%;
+      font-size: 14px;
+    }
+
+    .btn.small {
+      min-height: 40px;
+      padding: 10px 12px;
+      font-size: 12px;
+    }
+
+    .visual-body {
+      display: grid;
+      gap: 0;
+    }
+
+    .toolbar-panel {
+      padding: 18px;
+      border-bottom: 1px solid rgba(161, 188, 220, 0.08);
+    }
+
+    .toolbar-strip {
+      display: flex;
+      align-items: stretch;
+      gap: 10px;
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      padding: 6px;
+      border-radius: 24px;
+      border: 1px solid rgba(161, 188, 220, 0.1);
+      background: linear-gradient(180deg, rgba(8, 15, 25, 0.76), rgba(12, 22, 35, 0.54));
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+      scrollbar-width: thin;
+      scrollbar-color: rgba(106, 183, 255, 0.34) transparent;
+    }
+
+    .toolbar-strip::-webkit-scrollbar {
+      height: 10px;
+    }
+
+    .toolbar-strip::-webkit-scrollbar-track {
+      background: transparent;
+    }
+
+    .toolbar-strip::-webkit-scrollbar-thumb {
+      border-radius: var(--radius-pill);
+      background: rgba(106, 183, 255, 0.24);
+    }
+
+    .tool-cluster {
+      flex: none;
+      display: flex;
+      align-items: stretch;
+      gap: 10px;
+      min-width: 0;
+      padding: 4px;
+      border-radius: 18px;
+      background: rgba(255, 255, 255, 0.025);
+      border: 1px solid rgba(161, 188, 220, 0.08);
+    }
+
+    .tool-cluster.primary {
+      background: linear-gradient(135deg, rgba(73, 214, 193, 0.08), rgba(106, 183, 255, 0.06));
+      border-color: rgba(73, 214, 193, 0.16);
+    }
+
+    .tool-input {
+      flex: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      height: var(--tool-height);
+      padding: 0 14px;
+      border-radius: 14px;
+      border: 1px solid rgba(161, 188, 220, 0.16);
+      background: rgba(8, 17, 29, 0.72);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.03);
+    }
+
+    .tool-input span {
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .tool-input input {
+      width: 84px;
+      border: none;
+      padding: 0;
+      background: transparent;
+      color: var(--text);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 700;
+      outline: none;
+      appearance: textfield;
+    }
+
+    .tool-input input::placeholder {
+      color: var(--muted-2);
+    }
+
+    .tool-input input::-webkit-outer-spin-button,
+    .tool-input input::-webkit-inner-spin-button {
+      margin: 0;
+      -webkit-appearance: none;
+    }
+
+    .part-picker {
+      position: relative;
+      flex: 1 1 320px;
+      min-width: 0;
+    }
+
+    .part-picker-toggle {
+      width: min(360px, 100%);
+      height: var(--tool-height);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 0 14px;
+      border-radius: 14px;
+      border: 1px solid rgba(161, 188, 220, 0.16);
+      background: rgba(8, 17, 29, 0.72);
+      color: var(--text);
+      font-family: inherit;
+      cursor: pointer;
+      transition: border-color 180ms ease, background 180ms ease, box-shadow 180ms ease;
+    }
+
+    .part-picker-toggle:hover {
+      border-color: rgba(106, 183, 255, 0.34);
+      background: rgba(12, 23, 38, 0.82);
+    }
+
+    .part-picker.open .part-picker-toggle {
+      border-color: rgba(73, 214, 193, 0.4);
+      box-shadow: 0 0 0 3px rgba(73, 214, 193, 0.08);
+    }
+
+    .part-picker-text {
+      display: grid;
+      gap: 2px;
+      min-width: 0;
+      text-align: left;
+      flex: 1 1 auto;
+    }
+
+    .part-picker-text strong,
+    .part-option-text strong {
+      color: #eef5fd;
+      font-size: 13px;
+      line-height: 1.2;
+    }
+
+    .part-picker-text small,
+    .part-option-text small {
+      color: var(--muted);
+      font-size: 11px;
+      line-height: 1.2;
+    }
+
+    .part-picker-caret {
+      color: var(--muted);
+      font-size: 14px;
+      flex: none;
+    }
+
+    .part-picker-panel {
+      position: absolute;
+      top: calc(100% + 10px);
+      left: 0;
+      z-index: 14;
+      display: none;
+      width: min(360px, calc(100vw - 64px));
+      max-height: 320px;
+      overflow: auto;
+      padding: 8px;
+      border-radius: 18px;
+      border: 1px solid rgba(161, 188, 220, 0.12);
+      background: linear-gradient(180deg, rgba(8, 15, 25, 0.96), rgba(10, 19, 31, 0.98));
+      box-shadow: 0 22px 44px rgba(0, 0, 0, 0.28);
+    }
+
+    .part-picker.open .part-picker-panel {
+      display: grid;
+      gap: 8px;
+    }
+
+    .part-option {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      width: 100%;
+      padding: 10px;
+      border: 1px solid rgba(161, 188, 220, 0.08);
+      border-radius: 14px;
+      background: rgba(255, 255, 255, 0.025);
+      color: var(--text);
+      cursor: pointer;
+      transition: transform 180ms ease, border-color 180ms ease, background 180ms ease;
+    }
+
+    .part-option:hover {
+      transform: translateY(-1px);
+      border-color: rgba(106, 183, 255, 0.28);
+      background: rgba(255, 255, 255, 0.05);
+    }
+
+    .part-option.selected {
+      border-color: rgba(73, 214, 193, 0.28);
+      background: rgba(73, 214, 193, 0.08);
+    }
+
+    .part-option.empty {
+      justify-content: center;
+      cursor: default;
+      color: var(--muted);
+      background: rgba(255, 255, 255, 0.02);
+    }
+
+    .part-option-text {
+      display: grid;
+      gap: 3px;
+      min-width: 0;
+      text-align: left;
+      flex: 1 1 auto;
+    }
+
+    .part-thumb {
+      position: relative;
+      flex: none;
+      width: 44px;
+      height: 32px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 6px 12px rgba(0, 0, 0, 0.18);
+      background: linear-gradient(135deg, rgba(161, 188, 220, 0.34), rgba(95, 120, 146, 0.3));
+      overflow: hidden;
+    }
+
+    .part-thumb.large {
+      width: 52px;
+      height: 36px;
+    }
+
+    .part-thumb::after {
+      content: "";
+      position: absolute;
+      inset: 5px 7px;
+      border-radius: 999px;
+      background: rgba(8, 15, 25, 0.2);
+      opacity: 0.35;
+    }
+
+    .part-thumb.is-empty {
+      background: rgba(255, 255, 255, 0.04);
+      border-style: dashed;
+      clip-path: none;
+    }
+
+    .part-thumb.is-empty::after {
+      inset: 9px 11px;
+      border-radius: 8px;
+      background: rgba(161, 188, 220, 0.18);
+      opacity: 1;
+    }
+
+    .part-thumb.tone-a {
+      background: linear-gradient(135deg, #49d6c1, #1ea6c4);
+    }
+
+    .part-thumb.tone-b {
+      background: linear-gradient(135deg, #f7c56b, #f08d54);
+    }
+
+    .part-thumb.tone-c {
+      background: linear-gradient(135deg, #7ac9ff, #4977ff);
+    }
+
+    .part-thumb.tone-d {
+      background: linear-gradient(135deg, #8d9eff, #6e7aff);
+    }
+
+    .part-thumb.tone-e {
+      background: linear-gradient(135deg, #74e29b, #4bbd91);
+    }
+
+    .part-thumb.shape-a {
+      clip-path: polygon(10% 12%, 74% 0%, 100% 36%, 84% 100%, 18% 90%, 0% 42%);
+      border-radius: 0;
+    }
+
+    .part-thumb.shape-b {
+      clip-path: polygon(0% 16%, 64% 0%, 100% 32%, 100% 82%, 36% 100%, 0% 76%);
+      border-radius: 0;
+    }
+
+    .part-thumb.shape-c {
+      clip-path: polygon(18% 0%, 84% 6%, 100% 44%, 80% 100%, 16% 94%, 0% 34%);
+      border-radius: 0;
+    }
+
+    .part-thumb.shape-d {
+      clip-path: polygon(10% 0%, 92% 12%, 100% 84%, 28% 100%, 0% 42%);
+      border-radius: 0;
+    }
+
+    .part-thumb.shape-e {
+      clip-path: polygon(0% 22%, 52% 0%, 100% 28%, 88% 100%, 24% 92%, 6% 58%);
+      border-radius: 0;
+    }
+
+    .toolbar-strip .btn {
+      flex: none;
+      height: var(--tool-height);
+      min-height: var(--tool-height);
+      padding: 0 16px;
+      border-radius: 14px;
+      white-space: nowrap;
+    }
+
+    .command-group {
+      flex: none;
+      display: flex;
+      align-items: stretch;
+      gap: 10px;
+      flex-wrap: nowrap;
+      min-width: 0;
+    }
+
+    .editor-panel {
+      padding: 18px;
+    }
+
+    .status-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      min-height: 40px;
+      padding: 0 12px;
+      border-radius: 14px;
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.035), rgba(255, 255, 255, 0.02));
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.03);
+      padding: 9px 12px;
+      border: 1px solid rgba(161, 188, 220, 0.1);
+      font-size: 12px;
+      color: #dde9f8;
+      white-space: nowrap;
+    }
+
+    .editor-stage {
+      position: relative;
+      min-height: clamp(560px, 68vh, 720px);
+      border-radius: 26px;
+      border: 1px solid rgba(161, 188, 220, 0.12);
+      background:
+        radial-gradient(circle at 16% 18%, rgba(73, 214, 193, 0.08), transparent 18%),
+        radial-gradient(circle at 78% 16%, rgba(106, 183, 255, 0.09), transparent 18%),
+        linear-gradient(180deg, rgba(7, 13, 22, 0.84), rgba(10, 18, 29, 0.98));
+      overflow: hidden;
+      user-select: none;
+      cursor: grab;
+    }
+
+    .editor-stage.measuring,
+    .editor-stage.measuring .piece {
+      cursor: crosshair;
+    }
+
+    .editor-stage.panning {
+      cursor: grabbing;
+    }
+
+    .editor-stage::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background:
+        linear-gradient(rgba(155, 183, 214, 0.07) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(155, 183, 214, 0.07) 1px, transparent 1px);
+      background-size: 36px 36px;
+      opacity: 0.28;
+      mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.8), transparent 100%);
+      pointer-events: none;
+    }
+
+    .stage-overlay,
+    .overlay-chip,
+    .stage-empty {
+      position: absolute;
+      z-index: 3;
+      backdrop-filter: blur(10px);
+    }
+
+    .overlay-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 12px;
+      border-radius: 14px;
+      background: rgba(8, 15, 25, 0.78);
+      border: 1px solid rgba(161, 188, 220, 0.12);
+      color: #eaf4ff;
+      font-size: 12px;
+      font-weight: 700;
+      box-shadow: 0 10px 22px rgba(0, 0, 0, 0.24);
+    }
+
+    .overlay-chip strong {
+      color: #90f0de;
+    }
+
+    .overlay-chip.top-left {
+      top: 18px;
+      left: 18px;
+    }
+
+    .overlay-chip.top-right {
+      top: 18px;
+      right: 18px;
+    }
+
+    .overlay-chip.bottom-left {
+      left: 18px;
+      bottom: 18px;
+      font-weight: 600;
+      color: #dce8f5;
+      max-width: 420px;
+      line-height: 1.55;
+    }
+
+    .measure-layer {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 6;
+      pointer-events: none;
+      overflow: visible;
+    }
+
+    .measure-line {
+      stroke: #f7c56b;
+      stroke-width: 3;
+      stroke-linecap: round;
+      stroke-dasharray: 8 6;
+      filter: drop-shadow(0 0 6px rgba(247, 197, 107, 0.35));
+    }
+
+    .measure-point {
+      fill: #fff7d7;
+      stroke: #ffb25c;
+      stroke-width: 3;
+      filter: drop-shadow(0 0 6px rgba(255, 178, 92, 0.26));
+    }
+
+    .measure-point.preview {
+      fill: rgba(255, 247, 215, 0.5);
+      stroke: rgba(255, 178, 92, 0.72);
+    }
+
+    .measure-label {
+      position: absolute;
+      z-index: 7;
+      display: none;
+      padding: 6px 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(247, 197, 107, 0.24);
+      background: rgba(8, 15, 25, 0.86);
+      color: #ffe4af;
+      font-size: 12px;
+      font-weight: 700;
+      line-height: 1;
+      white-space: nowrap;
+      transform: translate(-50%, calc(-100% - 8px));
+      pointer-events: none;
+      box-shadow: 0 10px 18px rgba(0, 0, 0, 0.18);
+    }
+
+    .swatch {
+      width: 16px;
+      height: 16px;
+      border-radius: 5px;
+      box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.04);
+      flex: none;
+    }
+
+    .swatch.main {
+      background: linear-gradient(135deg, #49d6c1, #1ea6c4);
+    }
+
+    .swatch.alt {
+      background: linear-gradient(135deg, #f7c56b, #f08d54);
+    }
+
+    .swatch.warn {
+      background: linear-gradient(135deg, #ff7f8d, #f7c56b);
+    }
+
+    .swatch.dim {
+      background: linear-gradient(135deg, #7e8ea8, #5a6b86);
+    }
+
+    .board-drawing {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 1040px;
+      height: 620px;
+      border-radius: 0;
+      border: 1px solid rgba(31, 45, 65, 0.34);
+      background:
+        linear-gradient(rgba(58, 76, 101, 0.08) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(58, 76, 101, 0.08) 1px, transparent 1px),
+        linear-gradient(180deg, rgba(245, 248, 255, 0.98), rgba(231, 237, 247, 0.98));
+      background-size: 38px 38px, 38px 38px, auto;
+      box-shadow: 0 22px 70px rgba(0, 0, 0, 0.36), 0 0 0 1px rgba(255, 255, 255, 0.12) inset;
+      overflow: hidden;
+      transform-origin: center center;
+      will-change: transform;
+      z-index: 2;
+    }
+
+    .piece {
+      position: absolute;
+      transform-origin: center center;
+      border: 2px solid rgba(11, 19, 29, 0.18);
+      box-shadow: 0 10px 22px rgba(6, 11, 18, 0.18);
+      display: grid;
+      place-items: center;
+      color: rgba(255, 255, 255, 0.94);
+      font-weight: 700;
+      font-size: 12px;
+      text-shadow: 0 1px 1px rgba(0, 0, 0, 0.2);
+      cursor: grab;
+      transition: box-shadow 0.2s, border-color 0.2s;
+    }
+
+    .piece:active {
+      cursor: grabbing;
+    }
+
+    .piece::after {
+      content: attr(data-code);
+      padding: 6px 10px;
+      border-radius: 999px;
+      background: rgba(6, 13, 21, 0.34);
+      backdrop-filter: blur(10px);
+    }
+
+    .piece.tone-a {
+      background: linear-gradient(135deg, #49d6c1, #1ea6c4);
+    }
+
+    .piece.tone-b {
+      background: linear-gradient(135deg, #f7c56b, #f08d54);
+    }
+
+    .piece.tone-c {
+      background: linear-gradient(135deg, #7ac9ff, #4977ff);
+    }
+
+    .piece.tone-d {
+      background: linear-gradient(135deg, #8d9eff, #6e7aff);
+    }
+
+    .piece.tone-e {
+      background: linear-gradient(135deg, #74e29b, #4bbd91);
+    }
+
+    .piece.shape-a {
+      clip-path: polygon(10% 12%, 74% 0%, 100% 36%, 84% 100%, 18% 90%, 0% 42%);
+      border-radius: 0;
+    }
+
+    .piece.shape-b {
+      clip-path: polygon(0% 16%, 64% 0%, 100% 32%, 100% 82%, 36% 100%, 0% 76%);
+      border-radius: 0;
+    }
+
+    .piece.shape-c {
+      clip-path: polygon(18% 0%, 84% 6%, 100% 44%, 80% 100%, 16% 94%, 0% 34%);
+      border-radius: 0;
+    }
+
+    .piece.shape-d {
+      clip-path: polygon(10% 0%, 92% 12%, 100% 84%, 28% 100%, 0% 42%);
+      border-radius: 0;
+    }
+
+    .piece.shape-e {
+      clip-path: polygon(0% 22%, 52% 0%, 100% 28%, 88% 100%, 24% 92%, 6% 58%);
+      border-radius: 0;
+    }
+
+    .piece.selected {
+      border-color: rgba(255, 255, 255, 0.92);
+      box-shadow: 0 0 0 3px rgba(73, 214, 193, 0.22), 0 18px 28px rgba(0, 0, 0, 0.22);
+    }
+
+    .stage-empty {
+      inset: 50% auto auto 50%;
+      transform: translate(-50%, -50%);
+      min-width: 320px;
+      padding: 16px 18px;
+      border-radius: 18px;
+      background: rgba(8, 15, 25, 0.78);
+      border: 1px solid rgba(161, 188, 220, 0.12);
+      color: #dce8f5;
+      text-align: center;
+      font-size: 13px;
+      line-height: 1.6;
+      display: none;
+    }
+
+    .stage-empty strong {
+      color: #8ff1df;
+    }
+
+    .editor-footer {
+      margin-top: 14px;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 10px;
+      padding-top: 14px;
+      border-top: 1px solid rgba(161, 188, 220, 0.08);
+    }
+
+    .status-group {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(136px, 1fr));
+      gap: 10px;
+      align-items: stretch;
+      min-width: 0;
+    }
+
+    code {
+      font-family: var(--font-mono);
+      font-size: 12px;
+    }
+
+    @media (max-width: 1320px) {
+      .content {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 1080px) {
+      .toolbar-panel {
+        padding: 14px;
+      }
+
+      .toolbar-strip {
+        gap: 10px;
+        flex-wrap: wrap;
+        overflow: visible;
+      }
+
+      .tool-cluster {
+        flex: 1 1 100%;
+        flex-wrap: wrap;
+        padding: 4px;
+      }
+
+      .command-group {
+        width: 100%;
+        flex-wrap: wrap;
+      }
+
+      .toolbar-strip .btn {
+        flex: 1 1 140px;
+      }
+
+      .part-picker,
+      .part-picker-toggle {
+        width: 100%;
+      }
+    }
+
+    @media (max-width: 980px) {
+      body {
+        padding: 12px;
+      }
+
+      .shell {
+        border-radius: 24px;
+      }
+
+      .topbar,
+      .content {
+        padding-left: 14px;
+        padding-right: 14px;
+      }
+
+      .topbar {
+        flex-direction: column;
+        align-items: flex-start;
+      }
+
+      .header-meta {
+        justify-content: flex-start;
+      }
+
+      .info-panel,
+      .visual-panel {
+        border-radius: 22px;
+      }
+
+      .panel-head,
+      .section-head {
+        flex-direction: column;
+        align-items: flex-start;
+      }
+
+      .add-sheet-row {
+        grid-template-columns: 1fr;
+      }
+
+      .tool-input {
+        flex: 1 1 140px;
+        padding: 0 12px;
+      }
+
+      .tool-input input {
+        width: 72px;
+      }
+
+      .editor-stage {
+        min-height: 560px;
+      }
+
+      .status-chip,
+      .overlay-chip.top-left,
+      .overlay-chip.top-right {
+        white-space: normal;
+      }
+
+      .overlay-chip.bottom-left {
+        max-width: 310px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="mark" aria-hidden="true"></div>
+        <div class="title-wrap">
+          <div class="eyebrow">RESULT EDITOR</div>
+          <h1>结果编辑</h1>
+        </div>
+      </div>
+      <div class="header-meta">
+        <div class="chip accent"><span>任务</span> <strong id="metaTaskId">NEST-2026-001</strong></div>
+        <div class="chip"><span>当前板</span> <strong id="metaSheetId">Sheet-02</strong></div>
+        <div class="chip good"><span>当前工件</span> <strong id="metaWorkpieceId">M-1208</strong></div>
+      </div>
+    </header>
+
+    <section class="content">
+      <aside class="panel info-panel">
+        <div class="panel-pad panel-head">
+          <div class="panel-title">
+            <h2>信息栏</h2>
+          </div>
+        </div>
+
+        <div class="info-body">
+          <section class="info-section">
+            <div class="section-head">
+              <div>
+                <h3>完成套料板材列表</h3>
+              </div>
+            </div>
+
+            <div class="add-sheet-row">
+              <div class="field">
+                <label for="sheetTypeSelect">板材类型</label>
+                <select id="sheetTypeSelect"></select>
+              </div>
+              <button class="btn primary" id="addSheetBtn" type="button">添加待编辑板材</button>
+            </div>
+
+            <div class="table-wrap list-window">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>板材</th>
+                    <th>尺寸（长×宽×高）</th>
+                    <th class="center">利用率</th>
+                    <th class="center">零件间距</th>
+                    <th class="center">状态</th>
+                  </tr>
+                </thead>
+                <tbody id="sheetTableBody"></tbody>
+              </table>
+            </div>
+          </section>
+
+          <section class="info-section">
+            <div class="section-head">
+              <div>
+                <h3>工件列表</h3>
+              </div>
+              <span class="small-note" id="workpieceHint">5 个工件</span>
+            </div>
+
+            <div class="table-wrap list-window">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>工件序号</th>
+                    <th>制令号</th>
+                    <th class="center">X 坐标点</th>
+                    <th class="center">Y 坐标点</th>
+                    <th class="center">旋转角度</th>
+                  </tr>
+                </thead>
+                <tbody id="workpieceTableBody"></tbody>
+              </table>
+            </div>
+          </section>
+
+          <section class="info-section">
+            <div class="section-head">
+              <div>
+                <h3>完成编辑</h3>
+              </div>
+            </div>
+
+            <div class="finish-wrap">
+              <button class="btn primary big" type="button">完成编辑</button>
+            </div>
+          </section>
+        </div>
+      </aside>
+
+      <section class="panel visual-panel">
+        <div class="panel-pad panel-head">
+          <div class="panel-title">
+            <h2>可视化编辑区</h2>
+          </div>
+        </div>
+
+        <div class="visual-body">
+          <section class="toolbar-panel">
+            <div class="toolbar-strip">
+              <div class="tool-cluster part-cluster">
+                <div class="part-picker" id="addPartPicker">
+                  <button class="part-picker-toggle" id="addPartPickerBtn" type="button" aria-haspopup="listbox" aria-expanded="false">
+                    <span class="part-thumb large is-empty" id="addPartCurrentThumb" aria-hidden="true"></span>
+                    <span class="part-picker-text">
+                      <strong id="addPartCurrentName">选择工件</strong>
+                      <small id="addPartCurrentMeta">工件名 + 轮廓缩略图</small>
+                    </span>
+                    <span class="part-picker-caret" aria-hidden="true">▾</span>
+                  </button>
+                  <div class="part-picker-panel" id="addPartOptions" role="listbox" aria-label="添加工件选择列表"></div>
+                </div>
+                <button class="btn primary" id="addPartBtn" type="button">添加工件</button>
+              </div>
+
+              <div class="tool-cluster primary">
+                <label class="tool-input" for="moveXInput">
+                  <span>ΔX</span>
+                  <input id="moveXInput" type="number" step="0.1" aria-label="X 偏移量" placeholder="0" />
+                </label>
+                <label class="tool-input" for="moveYInput">
+                  <span>ΔY</span>
+                  <input id="moveYInput" type="number" step="0.1" aria-label="Y 偏移量" placeholder="0" />
+                </label>
+                <button class="btn primary" id="moveBtn" type="button">移动</button>
+              </div>
+
+              <div class="tool-cluster">
+                <label class="tool-input" for="rotateInput">
+                  <span>角度</span>
+                  <input id="rotateInput" type="number" step="1" aria-label="旋转角度" placeholder="0" />
+                </label>
+                <button class="btn ghost" id="rotateBtn" type="button">旋转</button>
+              </div>
+
+              <div class="tool-cluster">
+                <button class="btn ghost" id="measureBtn" type="button">测量</button>
+                <button class="btn ghost" id="clearMeasureBtn" type="button">清除测量</button>
+              </div>
+
+              <div class="tool-cluster">
+                <div class="command-group">
+                  <button class="btn ghost" id="undoBtn" type="button">撤销</button>
+                  <button class="btn ghost" id="redoBtn" type="button">重做</button>
+                  <button class="btn primary" id="applyBtn" type="button">应用</button>
+                  <button class="btn warn" id="discardBtn" type="button">丢弃</button>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section class="editor-panel">
+            <div class="editor-stage" id="editorStage">
+              <div class="overlay-chip top-left"><strong id="sheetOverlayId">Sheet-02</strong> <span id="sheetOverlaySize">2440 × 1220 × 18 mm</span></div>
+              <div class="overlay-chip top-right"><strong id="sheetOverlayUtil">89.6%</strong> <span id="sheetOverlayGap">间距 5 mm</span></div>
+              <div class="overlay-chip bottom-left" id="interactionOverlay">
+                <strong>当前工件：</strong><span id="currentWorkpieceOverlay">M-1208 · x 1245.6 · y 386.2 · 旋转 12°</span>
+              </div>
+
+              <div class="stage-empty" id="stageEmpty">
+                <strong>当前板材暂无工件</strong>
+              </div>
+
+              <div class="board-drawing" id="boardDrawing">
+                <div id="pieceLayer"></div>
+                <svg class="measure-layer" id="measureLayer" aria-hidden="true">
+                  <line class="measure-line" id="measureLine"></line>
+                  <circle class="measure-point" id="measureStartPoint" r="5"></circle>
+                  <circle class="measure-point" id="measureEndPoint" r="5"></circle>
+                </svg>
+                <div class="measure-label" id="measureLabel"></div>
+              </div>
+              </div>
+            </div>
+
+            <div class="editor-footer">
+              <div class="status-group">
+                <span class="status-chip accent"><em>缩放</em> <strong id="zoomLabel">100%</strong></span>
+                <span class="status-chip good"><em>当前板</em> <strong id="currentSheetChip">Sheet-02</strong></span>
+                <span class="status-chip"><em>当前工件</em> <strong id="currentWorkpieceChip">M-1208</strong></span>
+                <span class="status-chip"><em>坐标</em> <strong id="coordinateChip">x 1245.6 · y 386.2</strong></span>
+                <span class="status-chip"><em>测量</em> <strong id="measureChip">未测量</strong></span>
+                <span class="status-chip bad"><em>未排工件</em> <strong id="unplacedCountChip">04</strong></span>
+              </div>
+            </div>
+          </section>
+        </div>
+      </section>
+    </section>
+  </main>
+
+  <script>
+    const sheetTemplates = [
+      { type: 'Q235-A', width: 2440, height: 1220, thickness: 18, gap: 5 },
+      { type: 'SUS304', width: 2600, height: 1500, thickness: 16, gap: 6 },
+      { type: 'SPCC', width: 2000, height: 1000, thickness: 12, gap: 8 },
+    ];
+
+    const sheets = [
+      { id: 'Sheet-01', type: 'Q235-A', width: 2440, height: 1220, thickness: 18, gap: 5, utilization: 91.3, status: '已完成' },
+      { id: 'Sheet-02', type: 'Q235-A', width: 2440, height: 1220, thickness: 18, gap: 5, utilization: 89.6, status: '待编辑' },
+      { id: 'Sheet-03', type: 'SUS304', width: 2600, height: 1500, thickness: 16, gap: 6, utilization: 84.2, status: '待编辑' },
+      { id: 'Sheet-04', type: 'SPCC', width: 2000, height: 1000, thickness: 12, gap: 8, utilization: 79.5, status: '草稿' },
+    ];
+
+    const initialWorkpieces = [
+      { id: 'M-1208', seq: '014', sheetId: 'Sheet-02', x: 1245.6, y: 386.2, rotation: 12, widthMm: 370, heightMm: 240, tone: 'tone-a', shape: 'shape-a' },
+      { id: 'M-1219', seq: '010', sheetId: 'Sheet-02', x: 1640.3, y: 782.6, rotation: -8, widthMm: 330, heightMm: 270, tone: 'tone-b', shape: 'shape-b' },
+      { id: 'M-1203', seq: '009', sheetId: 'Sheet-02', x: 1958.4, y: 394.2, rotation: 12, widthMm: 280, heightMm: 220, tone: 'tone-c', shape: 'shape-c' },
+      { id: 'M-1227', seq: '018', sheetId: 'Sheet-02', x: 735.2, y: 612.4, rotation: 90, widthMm: 260, heightMm: 190, tone: 'tone-d', shape: 'shape-d' },
+      { id: 'M-1188', seq: '022', sheetId: 'Sheet-02', x: 1512.8, y: 620.9, rotation: -4, widthMm: 420, heightMm: 180, tone: 'tone-e', shape: 'shape-e' },
+      { id: 'M-1023', seq: '004', sheetId: 'Sheet-01', x: 1288.5, y: 420.0, rotation: 0, widthMm: 360, heightMm: 240, tone: 'tone-a', shape: 'shape-a' },
+      { id: 'M-1098', seq: '012', sheetId: 'Sheet-01', x: 1730.8, y: 752.0, rotation: -6, widthMm: 310, heightMm: 260, tone: 'tone-c', shape: 'shape-c' },
+      { id: 'M-2201', seq: '006', sheetId: 'Sheet-03', x: 1180.0, y: 520.0, rotation: 15, widthMm: 410, heightMm: 260, tone: 'tone-b', shape: 'shape-b' },
+      { id: 'M-2207', seq: '009', sheetId: 'Sheet-03', x: 1760.0, y: 900.0, rotation: -10, widthMm: 360, heightMm: 220, tone: 'tone-d', shape: 'shape-d' },
+    ];
+
+    const initialUnplacedParts = [
+      { id: 'M-2305', seq: '031', name: 'M-2305', widthMm: 320, heightMm: 220, tone: 'tone-c', shape: 'shape-c' },
+      { id: 'M-2314', seq: '032', name: 'M-2314', widthMm: 280, heightMm: 180, tone: 'tone-a', shape: 'shape-a' },
+      { id: 'M-2402', seq: '033', name: 'M-2402', widthMm: 360, heightMm: 250, tone: 'tone-e', shape: 'shape-e' },
+      { id: 'M-2411', seq: '034', name: 'M-2411', widthMm: 300, heightMm: 210, tone: 'tone-d', shape: 'shape-d' },
+    ];
+
+    const state = {
+      selectedSheetId: 'Sheet-02',
+      selectedWorkpieceId: 'M-1208',
+      selectedAddPartId: initialUnplacedParts[0].id,
+      zoom: 1,
+      panX: 0,
+      panY: 0,
+      undoStack: [],
+      redoStack: [],
+      drag: null,
+      partPickerOpen: false,
+      measurement: {
+        active: false,
+        firstPoint: null,
+        secondPoint: null,
+        hoverPoint: null,
+      },
+      workpieces: initialWorkpieces.map((item) => ({ ...item })),
+      unplacedParts: initialUnplacedParts.map((item) => ({ ...item })),
+      committed: null,
+    };
+
+    const dom = {
+      sheetTypeSelect: document.getElementById('sheetTypeSelect'),
+      addSheetBtn: document.getElementById('addSheetBtn'),
+      sheetTableBody: document.getElementById('sheetTableBody'),
+      workpieceTableBody: document.getElementById('workpieceTableBody'),
+      workpieceHint: document.getElementById('workpieceHint'),
+      addPartPicker: document.getElementById('addPartPicker'),
+      addPartPickerBtn: document.getElementById('addPartPickerBtn'),
+      addPartOptions: document.getElementById('addPartOptions'),
+      addPartCurrentThumb: document.getElementById('addPartCurrentThumb'),
+      addPartCurrentName: document.getElementById('addPartCurrentName'),
+      addPartCurrentMeta: document.getElementById('addPartCurrentMeta'),
+      addPartBtn: document.getElementById('addPartBtn'),
+      moveXInput: document.getElementById('moveXInput'),
+      moveYInput: document.getElementById('moveYInput'),
+      rotateInput: document.getElementById('rotateInput'),
+      moveBtn: document.getElementById('moveBtn'),
+      rotateBtn: document.getElementById('rotateBtn'),
+      measureBtn: document.getElementById('measureBtn'),
+      clearMeasureBtn: document.getElementById('clearMeasureBtn'),
+      undoBtn: document.getElementById('undoBtn'),
+      redoBtn: document.getElementById('redoBtn'),
+      applyBtn: document.getElementById('applyBtn'),
+      discardBtn: document.getElementById('discardBtn'),
+      metaSheetId: document.getElementById('metaSheetId'),
+      metaWorkpieceId: document.getElementById('metaWorkpieceId'),
+      currentSheetChip: document.getElementById('currentSheetChip'),
+      currentWorkpieceChip: document.getElementById('currentWorkpieceChip'),
+      zoomLabel: document.getElementById('zoomLabel'),
+      coordinateChip: document.getElementById('coordinateChip'),
+      measureChip: document.getElementById('measureChip'),
+      unplacedCountChip: document.getElementById('unplacedCountChip'),
+      sheetOverlayId: document.getElementById('sheetOverlayId'),
+      sheetOverlaySize: document.getElementById('sheetOverlaySize'),
+      sheetOverlayUtil: document.getElementById('sheetOverlayUtil'),
+      sheetOverlayGap: document.getElementById('sheetOverlayGap'),
+      currentWorkpieceOverlay: document.getElementById('currentWorkpieceOverlay'),
+      editorStage: document.getElementById('editorStage'),
+      boardDrawing: document.getElementById('boardDrawing'),
+      pieceLayer: document.getElementById('pieceLayer'),
+      measureLayer: document.getElementById('measureLayer'),
+      measureLine: document.getElementById('measureLine'),
+      measureStartPoint: document.getElementById('measureStartPoint'),
+      measureEndPoint: document.getElementById('measureEndPoint'),
+      measureLabel: document.getElementById('measureLabel'),
+      stageEmpty: document.getElementById('stageEmpty'),
+    };
+
+    function cloneItems(items) {
+      return items.map((item) => ({ ...item }));
+    }
+
+    function createSnapshot() {
+      return {
+        workpieces: cloneItems(state.workpieces),
+        unplacedParts: cloneItems(state.unplacedParts),
+        selectedWorkpieceId: state.selectedWorkpieceId,
+        selectedAddPartId: state.selectedAddPartId,
+      };
+    }
+
+    function applySnapshot(snapshot) {
+      state.workpieces = cloneItems(snapshot.workpieces);
+      state.unplacedParts = cloneItems(snapshot.unplacedParts);
+      state.selectedAddPartId = snapshot.selectedAddPartId;
+      const currentSheetItems = getWorkpiecesForCurrentSheet();
+      state.selectedWorkpieceId = currentSheetItems.some((item) => item.id === snapshot.selectedWorkpieceId)
+        ? snapshot.selectedWorkpieceId
+        : (currentSheetItems[0] ? currentSheetItems[0].id : null);
+      if (!state.unplacedParts.some((item) => item.id === state.selectedAddPartId)) {
+        state.selectedAddPartId = state.unplacedParts[0] ? state.unplacedParts[0].id : null;
+      }
+    }
+
+    function pushUndo() {
+      state.undoStack.push(createSnapshot());
+      if (state.undoStack.length > 40) {
+        state.undoStack.shift();
+      }
+      state.redoStack = [];
+      syncCommandState();
+    }
+
+    function syncCommandState() {
+      dom.undoBtn.disabled = state.undoStack.length === 0;
+      dom.redoBtn.disabled = state.redoStack.length === 0;
+      dom.undoBtn.style.opacity = dom.undoBtn.disabled ? '0.45' : '1';
+      dom.redoBtn.style.opacity = dom.redoBtn.disabled ? '0.45' : '1';
+    }
+
+    function getCurrentSheet() {
+      return sheets.find((sheet) => sheet.id === state.selectedSheetId) || sheets[0];
+    }
+
+    function getWorkpiecesForCurrentSheet() {
+      return state.workpieces.filter((item) => item.sheetId === state.selectedSheetId);
+    }
+
+    function getSelectedWorkpiece() {
+      return state.workpieces.find((item) => item.id === state.selectedWorkpieceId) || null;
+    }
+
+    function getSelectedAddPart() {
+      return state.unplacedParts.find((item) => item.id === state.selectedAddPartId) || state.unplacedParts[0] || null;
+    }
+
+    function formatSheetSize(sheet) {
+      return `${sheet.width} × ${sheet.height} × ${sheet.thickness} mm`;
+    }
+
+    function formatPartSize(item) {
+      return `${item.widthMm} × ${item.heightMm} mm`;
+    }
+
+    function updateToolbarFields() {
+      const selected = getSelectedWorkpiece();
+      if (!selected) {
+        dom.moveXInput.value = '';
+        dom.moveYInput.value = '';
+        dom.rotateInput.value = '';
+        return;
+      }
+      dom.moveXInput.value = Number.isFinite(selected.moveOffsetX) ? selected.moveOffsetX.toFixed(1) : '0.0';
+      dom.moveYInput.value = Number.isFinite(selected.moveOffsetY) ? selected.moveOffsetY.toFixed(1) : '0.0';
+      dom.rotateInput.value = selected.rotation.toFixed(0);
+    }
+
+    function renderAddPartPicker() {
+      const selected = getSelectedAddPart();
+      dom.addPartPicker.classList.toggle('open', state.partPickerOpen);
+      dom.addPartPickerBtn.setAttribute('aria-expanded', state.partPickerOpen ? 'true' : 'false');
+
+      if (!selected) {
+        dom.addPartCurrentThumb.className = 'part-thumb large is-empty';
+        dom.addPartCurrentName.textContent = '暂无工件';
+        dom.addPartCurrentMeta.textContent = '当前没有可添加的未排工件';
+        dom.addPartBtn.disabled = true;
+        dom.addPartBtn.style.opacity = '0.45';
+        dom.addPartOptions.innerHTML = '<div class="part-option empty">当前没有可添加工件</div>';
+        return;
+      }
+
+      dom.addPartCurrentThumb.className = `part-thumb large ${selected.tone} ${selected.shape}`;
+      dom.addPartCurrentName.textContent = selected.name;
+      dom.addPartCurrentMeta.textContent = `序号 ${selected.seq} · ${formatPartSize(selected)}`;
+      dom.addPartBtn.disabled = false;
+      dom.addPartBtn.style.opacity = '1';
+      dom.addPartOptions.innerHTML = state.unplacedParts.map((item) => {
+        const active = item.id === selected.id ? ' selected' : '';
+        return `
+          <button class="part-option${active}" type="button" data-part-id="${item.id}">
+            <span class="part-thumb ${item.tone} ${item.shape}" aria-hidden="true"></span>
+            <span class="part-option-text">
+              <strong>${item.name}</strong>
+              <small>序号 ${item.seq} · ${formatPartSize(item)}</small>
+            </span>
+          </button>
+        `;
+      }).join('');
+
+      dom.addPartOptions.querySelectorAll('[data-part-id]').forEach((option) => {
+        option.addEventListener('click', () => {
+          state.selectedAddPartId = option.getAttribute('data-part-id');
+          state.partPickerOpen = false;
+          renderAddPartPicker();
+        });
+      });
+    }
+
+    function renderSheetTypeSelect() {
+      dom.sheetTypeSelect.innerHTML = sheetTemplates.map((item) => {
+        return `<option value="${item.type}">${item.type} · ${item.width} × ${item.height} × ${item.thickness}</option>`;
+      }).join('');
+    }
+
+    function renderSheetTable() {
+      dom.sheetTableBody.innerHTML = sheets.map((sheet) => {
+        const activeClass = sheet.id === state.selectedSheetId ? 'active' : '';
+        const badgeClass = sheet.status === '已完成' ? 'success' : (sheet.status === '草稿' ? 'muted' : 'running');
+        const utilClass = sheet.utilization < 80 ? 'warn' : 'success';
+        const subtitle = sheet.type;
+        return `
+          <tr class="${activeClass}" data-sheet-id="${sheet.id}">
+            <td>
+              <span class="row-title">${sheet.id}</span>
+              <span class="row-subtitle">${subtitle}</span>
+            </td>
+            <td>${formatSheetSize(sheet)}</td>
+            <td class="center"><span class="badge ${utilClass}">${sheet.utilization.toFixed(1)}%</span></td>
+            <td class="center">${sheet.gap} mm</td>
+            <td class="center"><span class="badge ${badgeClass}">${sheet.status}</span></td>
+          </tr>
+        `;
+      }).join('');
+
+      dom.sheetTableBody.querySelectorAll('[data-sheet-id]').forEach((row) => {
+        row.addEventListener('click', () => {
+          const nextSheetId = row.getAttribute('data-sheet-id');
+          selectSheet(nextSheetId);
+        });
+      });
+    }
+
+    function renderWorkpieceTable() {
+      const currentItems = getWorkpiecesForCurrentSheet();
+      const sorted = currentItems.slice().sort((left, right) => {
+        if (left.id === state.selectedWorkpieceId) return -1;
+        if (right.id === state.selectedWorkpieceId) return 1;
+        return Number(left.seq) - Number(right.seq);
+      });
+
+      if (sorted.length === 0) {
+        dom.workpieceTableBody.innerHTML = '<tr class="empty-row"><td colspan="5">当前板材暂无工件</td></tr>';
+        dom.workpieceHint.textContent = '0 个工件';
+        return;
+      }
+
+      dom.workpieceHint.textContent = `${sorted.length} 个工件`;
+      dom.workpieceTableBody.innerHTML = sorted.map((item) => {
+        const active = item.id === state.selectedWorkpieceId;
+        const className = active ? 'active pinned' : '';
+        const seqLabel = active ? `${item.seq}<span class="row-subtitle">当前操作</span>` : item.seq;
+        return `
+          <tr class="${className}" data-workpiece-id="${item.id}">
+            <td><span class="row-title">${seqLabel}</span></td>
+            <td>${item.id}</td>
+            <td class="center">${item.x.toFixed(1)}</td>
+            <td class="center">${item.y.toFixed(1)}</td>
+            <td class="center">${item.rotation.toFixed(0)}°</td>
+          </tr>
+        `;
+      }).join('');
+
+      dom.workpieceTableBody.querySelectorAll('[data-workpiece-id]').forEach((row) => {
+        row.addEventListener('click', () => {
+          const nextId = row.getAttribute('data-workpiece-id');
+          selectWorkpiece(nextId);
+        });
+      });
+    }
+
+    function getDrawingMetrics() {
+      const sheet = getCurrentSheet();
+      const rect = dom.boardDrawing.getBoundingClientRect();
+      const width = rect.width || 892;
+      const height = rect.height || 492;
+      const pxPerMm = Math.min(width / sheet.width, height / sheet.height);
+      return { sheet, width, height, pxPerMm };
+    }
+
+    function worldToLocal(item, metrics) {
+      return {
+        x: item.x * metrics.pxPerMm,
+        y: metrics.height - item.y * metrics.pxPerMm,
+        width: item.widthMm * metrics.pxPerMm,
+        height: item.heightMm * metrics.pxPerMm,
+      };
+    }
+
+    function worldPointToLocal(point, metrics) {
+      return {
+        x: point.x * metrics.pxPerMm,
+        y: metrics.height - point.y * metrics.pxPerMm,
+      };
+    }
+
+    function localPointToWorld(localX, localY, metrics) {
+      return {
+        x: localX / metrics.pxPerMm,
+        y: (metrics.height - localY) / metrics.pxPerMm,
+      };
+    }
+
+    function localDeltaToWorld(dx, dy, metrics) {
+      return {
+        x: dx / metrics.pxPerMm,
+        y: -dy / metrics.pxPerMm,
+      };
+    }
+
+    function clampWorkpieceInsideSheet(item, sheet) {
+      const halfWidth = item.widthMm / 2;
+      const halfHeight = item.heightMm / 2;
+      item.x = Math.max(halfWidth, Math.min(sheet.width - halfWidth, item.x));
+      item.y = Math.max(halfHeight, Math.min(sheet.height - halfHeight, item.y));
+    }
+
+    function getMeasurementDistance(startPoint, endPoint) {
+      return Math.hypot(endPoint.x - startPoint.x, endPoint.y - startPoint.y);
+    }
+
+    function getMeasurementSummary() {
+      const measurement = state.measurement;
+      if (measurement.firstPoint && measurement.secondPoint) {
+        return `${getMeasurementDistance(measurement.firstPoint, measurement.secondPoint).toFixed(1)} mm`;
+      }
+      if (measurement.firstPoint && measurement.hoverPoint) {
+        return `${getMeasurementDistance(measurement.firstPoint, measurement.hoverPoint).toFixed(1)} mm`;
+      }
+      if (measurement.active) {
+        return measurement.firstPoint ? '请选择第 2 点' : '请选择第 1 点';
+      }
+      return '未测量';
+    }
+
+    function getBoardPointFromClient(event) {
+      const rect = dom.boardDrawing.getBoundingClientRect();
+      if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) {
+        return null;
+      }
+      const metrics = getDrawingMetrics();
+      return localPointToWorld(event.clientX - rect.left, event.clientY - rect.top, metrics);
+    }
+
+    function setMeasurePoint(element, point, isPreview) {
+      if (!point) {
+        element.style.display = 'none';
+        element.classList.remove('preview');
+        return;
+      }
+      element.style.display = 'block';
+      element.setAttribute('cx', point.x.toFixed(2));
+      element.setAttribute('cy', point.y.toFixed(2));
+      element.classList.toggle('preview', Boolean(isPreview));
+    }
+
+    function renderMeasurement() {
+      const metrics = getDrawingMetrics();
+      const measurement = state.measurement;
+      const localStart = measurement.firstPoint ? worldPointToLocal(measurement.firstPoint, metrics) : null;
+      const endWorld = measurement.secondPoint || measurement.hoverPoint;
+      const localEnd = endWorld ? worldPointToLocal(endWorld, metrics) : null;
+
+      dom.editorStage.classList.toggle('measuring', measurement.active);
+      dom.measureBtn.classList.toggle('is-active', measurement.active);
+      dom.clearMeasureBtn.disabled = !measurement.firstPoint && !measurement.secondPoint;
+      dom.clearMeasureBtn.style.opacity = dom.clearMeasureBtn.disabled ? '0.45' : '1';
+      dom.measureLayer.setAttribute('viewBox', `0 0 ${metrics.width} ${metrics.height}`);
+
+      if (localStart && localEnd) {
+        dom.measureLine.style.display = 'block';
+        dom.measureLine.setAttribute('x1', localStart.x.toFixed(2));
+        dom.measureLine.setAttribute('y1', localStart.y.toFixed(2));
+        dom.measureLine.setAttribute('x2', localEnd.x.toFixed(2));
+        dom.measureLine.setAttribute('y2', localEnd.y.toFixed(2));
+      } else {
+        dom.measureLine.style.display = 'none';
+      }
+
+      setMeasurePoint(dom.measureStartPoint, localStart, false);
+      setMeasurePoint(dom.measureEndPoint, localEnd, Boolean(localEnd) && !measurement.secondPoint);
+
+      if (localStart && localEnd) {
+        dom.measureLabel.style.display = 'inline-flex';
+        dom.measureLabel.textContent = `${getMeasurementDistance(measurement.firstPoint, endWorld).toFixed(1)} mm`;
+        dom.measureLabel.style.left = `${((localStart.x + localEnd.x) / 2).toFixed(2)}px`;
+        dom.measureLabel.style.top = `${((localStart.y + localEnd.y) / 2).toFixed(2)}px`;
+      } else {
+        dom.measureLabel.style.display = 'none';
+      }
+    }
+
+    function renderScene() {
+      const metrics = getDrawingMetrics();
+      const items = getWorkpiecesForCurrentSheet();
+      dom.pieceLayer.innerHTML = '';
+      dom.stageEmpty.style.display = items.length === 0 ? 'block' : 'none';
+
+      items.forEach((item) => {
+        const local = worldToLocal(item, metrics);
+        const piece = document.createElement('div');
+        piece.className = `piece ${item.tone} ${item.shape}${item.id === state.selectedWorkpieceId ? ' selected' : ''}`;
+        piece.setAttribute('data-piece-id', item.id);
+        piece.setAttribute('data-code', item.id);
+        piece.style.width = `${local.width}px`;
+        piece.style.height = `${local.height}px`;
+        piece.style.left = `${local.x}px`;
+        piece.style.top = `${local.y}px`;
+        piece.style.transform = `translate(-50%, -50%) rotate(${item.rotation}deg)`;
+        dom.pieceLayer.appendChild(piece);
+      });
+
+      syncMeta();
+      updateToolbarFields();
+      renderAddPartPicker();
+      renderMeasurement();
+      renderCameraTransform();
+    }
+
+    function renderCameraTransform() {
+      dom.boardDrawing.style.transform = `translate(-50%, -50%) translate(${state.panX}px, ${state.panY}px) scale(${state.zoom})`;
+      dom.zoomLabel.textContent = `${Math.round(state.zoom * 100)}%`;
+    }
+
+    function syncMeta() {
+      const sheet = getCurrentSheet();
+      const selected = getSelectedWorkpiece();
+      const currentWorkpieceLabel = selected ? selected.id : '—';
+      const overlayText = selected
+        ? `${selected.id} · x ${selected.x.toFixed(1)} · y ${selected.y.toFixed(1)} · 旋转 ${selected.rotation.toFixed(0)}°`
+        : '当前板材暂无工件';
+
+      dom.metaSheetId.textContent = sheet.id;
+      dom.metaWorkpieceId.textContent = currentWorkpieceLabel;
+      dom.currentSheetChip.textContent = sheet.id;
+      dom.currentWorkpieceChip.textContent = currentWorkpieceLabel;
+      dom.sheetOverlayId.textContent = sheet.id;
+      dom.sheetOverlaySize.textContent = formatSheetSize(sheet);
+      dom.sheetOverlayUtil.textContent = `${sheet.utilization.toFixed(1)}%`;
+      dom.sheetOverlayGap.textContent = `间距 ${sheet.gap} mm`;
+      dom.currentWorkpieceOverlay.textContent = overlayText;
+      dom.measureChip.textContent = getMeasurementSummary();
+      dom.unplacedCountChip.textContent = String(state.unplacedParts.length).padStart(2, '0');
+      dom.coordinateChip.textContent = selected
+        ? `x ${selected.x.toFixed(1)} · y ${selected.y.toFixed(1)}`
+        : 'x — · y —';
+    }
+
+    function renderAll() {
+      renderSheetTable();
+      renderWorkpieceTable();
+      renderScene();
+      syncCommandState();
+    }
+
+    function selectSheet(sheetId) {
+      state.selectedSheetId = sheetId;
+      const sheetItems = getWorkpiecesForCurrentSheet();
+      state.selectedWorkpieceId = sheetItems[0] ? sheetItems[0].id : null;
+      state.panX = 0;
+      state.panY = 0;
+      state.zoom = 1;
+      state.partPickerOpen = false;
+      state.measurement = {
+        active: false,
+        firstPoint: null,
+        secondPoint: null,
+        hoverPoint: null,
+      };
+      renderAll();
+    }
+
+    function selectWorkpiece(workpieceId) {
+      state.selectedWorkpieceId = workpieceId;
+      renderWorkpieceTable();
+      renderScene();
+    }
+
+    function updateWorkpiece(workpieceId, updates) {
+      const target = state.workpieces.find((item) => item.id === workpieceId);
+      if (!target) return;
+      Object.assign(target, updates);
+      const sheet = getCurrentSheet();
+      clampWorkpieceInsideSheet(target, sheet);
+      renderWorkpieceTable();
+      renderScene();
+    }
+
+    function addDraftSheet() {
+      const type = dom.sheetTypeSelect.value;
+      const template = sheetTemplates.find((item) => item.type === type);
+      if (!template) return;
+      const nextNumber = sheets.length + 1;
+      const newSheet = {
+        id: `Sheet-${String(nextNumber).padStart(2, '0')}`,
+        type: template.type,
+        width: template.width,
+        height: template.height,
+        thickness: template.thickness,
+        gap: template.gap,
+        utilization: 0.0,
+        status: '草稿',
+      };
+      sheets.push(newSheet);
+      state.selectedSheetId = newSheet.id;
+      state.selectedWorkpieceId = null;
+      state.panX = 0;
+      state.panY = 0;
+      state.zoom = 1;
+      state.partPickerOpen = false;
+      renderAll();
+    }
+
+    function togglePartPicker(forceOpen) {
+      state.partPickerOpen = typeof forceOpen === 'boolean' ? forceOpen : !state.partPickerOpen;
+      renderAddPartPicker();
+    }
+
+    function getNextAddPosition(item) {
+      const sheet = getCurrentSheet();
+      const currentCount = getWorkpiecesForCurrentSheet().length;
+      const offsetIndex = currentCount % 5;
+      const offsetX = (offsetIndex - 2) * 110;
+      const offsetY = (offsetIndex % 2 === 0 ? 1 : -1) * 70;
+      return {
+        x: sheet.width / 2 + offsetX,
+        y: sheet.height / 2 + offsetY,
+      };
+    }
+
+    function addSelectedPart() {
+      const part = getSelectedAddPart();
+      if (!part) return;
+      pushUndo();
+      const nextPosition = getNextAddPosition(part);
+      const nextWorkpiece = {
+        ...part,
+        sheetId: state.selectedSheetId,
+        rotation: 0,
+        x: nextPosition.x,
+        y: nextPosition.y,
+        moveOffsetX: 0,
+        moveOffsetY: 0,
+      };
+      clampWorkpieceInsideSheet(nextWorkpiece, getCurrentSheet());
+      state.workpieces.push(nextWorkpiece);
+      state.unplacedParts = state.unplacedParts.filter((item) => item.id !== part.id);
+      state.selectedWorkpieceId = nextWorkpiece.id;
+      state.selectedAddPartId = state.unplacedParts[0] ? state.unplacedParts[0].id : null;
+      state.partPickerOpen = false;
+      renderAll();
+    }
+
+    function applyOffsetMove() {
+      const selected = getSelectedWorkpiece();
+      if (!selected) return;
+      const deltaX = Number(dom.moveXInput.value);
+      const deltaY = Number(dom.moveYInput.value);
+      if (Number.isNaN(deltaX) || Number.isNaN(deltaY)) return;
+      pushUndo();
+      updateWorkpiece(selected.id, {
+        x: selected.x + deltaX,
+        y: selected.y + deltaY,
+        moveOffsetX: deltaX,
+        moveOffsetY: deltaY,
+      });
+    }
+
+    function applyExactRotate() {
+      const selected = getSelectedWorkpiece();
+      if (!selected) return;
+      const nextRotation = Number(dom.rotateInput.value);
+      if (Number.isNaN(nextRotation)) return;
+      pushUndo();
+      updateWorkpiece(selected.id, { rotation: nextRotation });
+    }
+
+    function applyChanges() {
+      state.committed = createSnapshot();
+      const sheet = getCurrentSheet();
+      sheet.status = '待编辑';
+      renderSheetTable();
+    }
+
+    function discardChanges() {
+      if (!state.committed) return;
+      applySnapshot(state.committed);
+      renderAll();
+    }
+
+    function undo() {
+      if (state.undoStack.length === 0) return;
+      state.redoStack.push(createSnapshot());
+      const snapshot = state.undoStack.pop();
+      applySnapshot(snapshot);
+      renderAll();
+    }
+
+    function redo() {
+      if (state.redoStack.length === 0) return;
+      state.undoStack.push(createSnapshot());
+      const snapshot = state.redoStack.pop();
+      applySnapshot(snapshot);
+      renderAll();
+    }
+
+    function toggleMeasureMode() {
+      if (state.measurement.active) {
+        state.measurement.active = false;
+        if (state.measurement.firstPoint && !state.measurement.secondPoint) {
+          state.measurement.firstPoint = null;
+          state.measurement.hoverPoint = null;
+        }
+      } else {
+        state.measurement.active = true;
+        state.partPickerOpen = false;
+      }
+      renderAddPartPicker();
+      syncMeta();
+      renderMeasurement();
+    }
+
+    function clearMeasurement() {
+      state.measurement = {
+        active: false,
+        firstPoint: null,
+        secondPoint: null,
+        hoverPoint: null,
+      };
+      syncMeta();
+      renderMeasurement();
+    }
+
+    function commitMeasurementPoint(point) {
+      if (!state.measurement.firstPoint || state.measurement.secondPoint) {
+        state.measurement.firstPoint = point;
+        state.measurement.secondPoint = null;
+      } else {
+        state.measurement.secondPoint = point;
+      }
+      state.measurement.hoverPoint = null;
+      syncMeta();
+      renderMeasurement();
+    }
+
+    function beginPartDrag(event, pieceId) {
+      const selected = state.workpieces.find((item) => item.id === pieceId);
+      if (!selected) return;
+      if (state.selectedWorkpieceId !== pieceId) {
+        state.selectedWorkpieceId = pieceId;
+        renderWorkpieceTable();
+        renderScene();
+      }
+      pushUndo();
+      state.drag = {
+        type: 'piece',
+        workpieceId: pieceId,
+        startClientX: event.clientX,
+        startClientY: event.clientY,
+        originX: selected.x,
+        originY: selected.y,
+      };
+    }
+
+    function beginPan(event) {
+      state.drag = {
+        type: 'pan',
+        startClientX: event.clientX,
+        startClientY: event.clientY,
+        originPanX: state.panX,
+        originPanY: state.panY,
+      };
+      dom.editorStage.classList.add('panning');
+    }
+
+    function handlePointerMove(event) {
+      if (state.measurement.active && !state.drag) {
+        state.measurement.hoverPoint = state.measurement.firstPoint && !state.measurement.secondPoint
+          ? getBoardPointFromClient(event)
+          : null;
+        renderMeasurement();
+      }
+      if (!state.drag) return;
+      if (state.drag.type === 'piece') {
+        const workpiece = state.workpieces.find((item) => item.id === state.drag.workpieceId);
+        if (!workpiece) return;
+        const metrics = getDrawingMetrics();
+        const deltaX = (event.clientX - state.drag.startClientX) / state.zoom;
+        const deltaY = (event.clientY - state.drag.startClientY) / state.zoom;
+        const worldDelta = localDeltaToWorld(deltaX, deltaY, metrics);
+        workpiece.x = state.drag.originX + worldDelta.x;
+        workpiece.y = state.drag.originY + worldDelta.y;
+        clampWorkpieceInsideSheet(workpiece, metrics.sheet);
+        renderWorkpieceTable();
+        renderScene();
+      } else if (state.drag.type === 'pan') {
+        state.panX = state.drag.originPanX + (event.clientX - state.drag.startClientX);
+        state.panY = state.drag.originPanY + (event.clientY - state.drag.startClientY);
+        renderCameraTransform();
+      }
+    }
+
+    function endDrag() {
+      state.drag = null;
+      dom.editorStage.classList.remove('panning');
+    }
+
+    function handleWheel(event) {
+      event.preventDefault();
+      const rect = dom.editorStage.getBoundingClientRect();
+      const baseX = (rect.width - 1040) / 2;
+      const baseY = (rect.height - 620) / 2;
+      const previousZoom = state.zoom;
+      const factor = event.deltaY < 0 ? 1.12 : 0.9;
+      const nextZoom = Math.max(0.6, Math.min(2.8, previousZoom * factor));
+      const cursorX = event.clientX - rect.left;
+      const cursorY = event.clientY - rect.top;
+      const worldX = (cursorX - baseX - state.panX) / previousZoom;
+      const worldY = (cursorY - baseY - state.panY) / previousZoom;
+      state.zoom = nextZoom;
+      state.panX = cursorX - baseX - worldX * nextZoom;
+      state.panY = cursorY - baseY - worldY * nextZoom;
+      renderCameraTransform();
+    }
+
+    function handleKeydown(event) {
+      if (event.key === 'Escape') {
+        if (state.partPickerOpen) {
+          togglePartPicker(false);
+        }
+        if (state.measurement.active || state.measurement.firstPoint || state.measurement.secondPoint) {
+          clearMeasurement();
+        }
+        return;
+      }
+
+      const activeTag = document.activeElement && document.activeElement.tagName;
+      if (activeTag === 'INPUT' || activeTag === 'SELECT' || activeTag === 'TEXTAREA') {
+        return;
+      }
+
+      const selected = getSelectedWorkpiece();
+      if (!selected) return;
+      const keyMap = {
+        ArrowLeft: { x: -4, y: 0 },
+        ArrowRight: { x: 4, y: 0 },
+        ArrowUp: { x: 0, y: 4 },
+        ArrowDown: { x: 0, y: -4 },
+      };
+      const delta = keyMap[event.key];
+      if (!delta) return;
+      event.preventDefault();
+      pushUndo();
+      updateWorkpiece(selected.id, {
+        x: selected.x + delta.x,
+        y: selected.y + delta.y,
+      });
+    }
+
+    function bindEvents() {
+      dom.addSheetBtn.addEventListener('click', addDraftSheet);
+      dom.addPartPickerBtn.addEventListener('click', (event) => {
+        event.stopPropagation();
+        togglePartPicker();
+      });
+      dom.addPartBtn.addEventListener('click', addSelectedPart);
+      dom.moveBtn.addEventListener('click', applyOffsetMove);
+      dom.rotateBtn.addEventListener('click', applyExactRotate);
+      dom.measureBtn.addEventListener('click', toggleMeasureMode);
+      dom.clearMeasureBtn.addEventListener('click', clearMeasurement);
+      dom.applyBtn.addEventListener('click', applyChanges);
+      dom.discardBtn.addEventListener('click', discardChanges);
+      dom.undoBtn.addEventListener('click', undo);
+      dom.redoBtn.addEventListener('click', redo);
+
+      dom.editorStage.addEventListener('wheel', handleWheel, { passive: false });
+      dom.editorStage.addEventListener('pointerdown', (event) => {
+        if (state.measurement.active) {
+          const point = getBoardPointFromClient(event);
+          if (point) {
+            event.preventDefault();
+            commitMeasurementPoint(point);
+          }
+          return;
+        }
+        const piece = event.target.closest('[data-piece-id]');
+        if (piece) {
+          beginPartDrag(event, piece.getAttribute('data-piece-id'));
+        } else {
+          beginPan(event);
+        }
+      });
+
+      window.addEventListener('pointermove', handlePointerMove);
+      window.addEventListener('pointerup', endDrag);
+      window.addEventListener('pointerdown', (event) => {
+        if (!dom.addPartPicker.contains(event.target)) {
+          togglePartPicker(false);
+        }
+      });
+      window.addEventListener('keydown', handleKeydown);
+      window.addEventListener('resize', renderScene);
+    }
+
+    state.committed = createSnapshot();
+    renderSheetTypeSelect();
+    bindEvents();
+    renderAll();
+  </script>
+</body>
+</html>

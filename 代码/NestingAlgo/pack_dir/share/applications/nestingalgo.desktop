@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=NestingAlgo
+Name[zh_CN]=套料算法服务
+Comment=CNC Nesting Algorithm Service
+Comment[zh_CN]=CNC 套料算法服务
+Exec=/opt/nestingalgo/bin/nesting_daemon --config /opt/nestingalgo/daemon/daemon.json
+Icon=nestingalgo
+Terminal=false
+Categories=Utility;Industrial;CNC;
+StartupNotify=true

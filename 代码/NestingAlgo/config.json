@@ -1,0 +1,66 @@
+{
+  "debugMode": false,
+  "server": {
+    "gzipEnabled": false
+  },
+  "security": {
+    "apiKey": "*"
+  },
+  "workers": {
+    "contourWorkerCount": 6,
+    "nestingWorkerCount": 6,
+    "projectionWorkerCount": 3
+  },
+  "fileUpload": {
+    "url": "http://10.14.1.82:9080/mes-fb-basic/mes/basic/api/v1/apsFunction/fromAps/fileUpload",
+    "fieldName": "multipartFiles",
+    "responseFileKeyField": "0.fileKey",
+    "apiKeyHeader": "",
+    "apiKey": ""
+  },
+  "contour": {
+    "downloadTimeoutSeconds": 5,
+    "allowedDxfDomains": [
+      "localhost",
+      "10.14.1.82",
+      "10.5.6.10"
+    ],
+    "downloadHttpsEnabled": false,
+    "downloadCaCertPath": "./certs/ca.pem",
+    "apsFilePreviewUrl": "http://10.14.1.82:9080/mes-fb-basic/mes/basic/api/v1/apsFunction/fromAps/filePreview",
+    "apsFilePreviewTimeoutSeconds": 10,
+    "apsFilePreviewApiKey": "",
+    "cacheDir": "../cache/contour",
+    "dxfCacheDir": "../cache/dxf",
+    "cacheExpireHours": 72,
+    "cleanupIntervalHours": 6,
+    "maxDxfFileSizeMB": 50
+  },
+  "errorDescriptions": {
+    "NESTING_UNHANDLED_EXCEPTION": "套料工作进程发生未处理异常",
+    "CONTOUR_REFERENCE_LOAD_FAILED": "轮廓引用加载失败",
+    "ORDER_PRECHECK_FAILED": "订单预检查失败（板材规格缺失或无效）",
+    "PLACEMENT_GEOMETRY_INVALID": "放置方案几何校验失败",
+    "NESTING_PARTIAL_FAILURE": "部分订单未完全放置",
+    "RESULT_VALIDATION_FAILED": "套料结果校验失败",
+    "AUTO_TRIGGER_LOW_UTILIZATION": "非尾板利用率低于最低要求",
+    "AUTO_TRIGGER_TAIL_SHEET_LOW_UTILIZATION": "尾板利用率低于最低要求",
+    "NESTING_WORKER_IPC_FAILED": "套料工作进程 IPC 通信失败",
+    "NESTING_WORKER_INVALID_RESULT": "套料工作进程返回无效结果",
+    "PROJECTION_WORKER_IPC_FAILED": "投影工作进程 IPC 通信失败",
+    "PROJECTION_WORKER_INVALID_RESULT": "投影工作进程返回无效结果",
+    "RESULT_FILE_UPLOAD_FAILED": "套料结果文件上传失败",
+    "HTTP_TASK_DISPATCH_FAILED": "后台任务启动前发生异常",
+    "HTTP_UNHANDLED_EXCEPTION": "HTTP 任务执行阶段未处理异常",
+    "INVALID_REQUEST": "请求 payload 解析失败",
+    "INVALID_QUANTITY": "生产订单数量必须为正数",
+    "TOOL_LIMIT_EXCEEDED": "合并刀具列表超过板材限制",
+    "PART_CANNOT_FIT": "零件无法放入最大可用板材",
+    "PLACEMENT_INCOMPLETE": "无法在满足硬约束下放置所有零件",
+    "DXF_PARSE_FAILED": "DXF 文件解析失败",
+    "CONTOUR_CACHE_MISSING": "轮廓缓存缺失",
+    "TASK_TIMEOUT": "任务超时",
+    "DXF_ACCESS_DENIED": "DXF 文件访问被拒绝",
+    "DXF_SIZE_EXCEEDED": "DXF 文件大小超过限制"
+  }
+}

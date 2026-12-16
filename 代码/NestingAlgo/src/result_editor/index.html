@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>结果编辑模块</title>
+  <link rel="stylesheet" href="styles.css?v=20260526-3">
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="mark" aria-hidden="true"></div>
+        <div class="title-wrap">
+          <div class="eyebrow">RESULT EDITOR</div>
+          <h1>结果编辑</h1>
+        </div>
+      </div>
+      <div class="header-meta">
+        <div class="chip accent"><span>任务</span> <strong id="metaTaskId">未加载</strong></div>
+        <div class="chip"><span>当前板</span> <strong id="metaSheetId">—</strong></div>
+        <div class="chip good"><span>当前工件</span> <strong id="metaWorkpieceId">—</strong></div>
+      </div>
+    </header>
+
+    <section class="content">
+      <aside class="panel info-panel">
+        <div class="panel-pad panel-head">
+          <div class="panel-title">
+            <h2>信息栏</h2>
+          </div>
+        </div>
+
+        <div class="info-body">
+          <section class="info-section">
+            <div class="section-head">
+              <div>
+                <h3>完成套料板材列表</h3>
+              </div>
+            </div>
+
+            <div class="add-sheet-row">
+              <div class="field">
+                <label for="sheetTypeSelect">板材类型</label>
+                <select id="sheetTypeSelect"></select>
+              </div>
+              <button class="btn primary" id="addSheetBtn" type="button">添加待编辑板材</button>
+            </div>
+
+            <div class="table-wrap list-window">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>板材</th>
+                    <th>尺寸（长×宽×高）</th>
+                    <th class="center">利用率</th>
+                    <th class="center">零件间距</th>
+                    <th class="center">状态</th>
+                  </tr>
+                </thead>
+                <tbody id="sheetTableBody"></tbody>
+              </table>
+            </div>
+          </section>
+
+          <section class="info-section">
+            <div class="section-head">
+              <div>
+                <h3>工件列表</h3>
+              </div>
+              <span class="small-note" id="workpieceHint">0 个工件</span>
+            </div>
+
+            <div class="table-wrap list-window">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>工件序号</th>
+                    <th>制令号</th>
+                    <th class="center">X 坐标点</th>
+                    <th class="center">Y 坐标点</th>
+                    <th class="center">旋转角度</th>
+                  </tr>
+                </thead>
+                <tbody id="workpieceTableBody"></tbody>
+              </table>
+            </div>
+          </section>
+
+          <section class="info-section">
+            <div class="section-head">
+              <div>
+                <h3>完成编辑</h3>
+              </div>
+            </div>
+
+            <div class="finish-wrap">
+              <button class="btn primary big" id="finishBtn" type="button">完成编辑</button>
+            </div>
+          </section>
+        </div>
+      </aside>
+
+      <section class="panel visual-panel">
+        <div class="panel-pad panel-head">
+          <div class="panel-title">
+            <h2>可视化编辑区</h2>
+          </div>
+          <div class="mode-indicator" aria-live="polite">
+            <div class="mode-switch" role="group" aria-label="编辑模式切换">
+              <button class="btn ghost mode-switch-btn is-active" id="previewModeBtn" type="button" aria-pressed="true" aria-label="切换到预览模式" title="切换到预览模式">
+                <span class="mode-switch-glyph" aria-hidden="true">▣</span>
+                <span>预览</span>
+              </button>
+              <button class="btn ghost mode-switch-btn" id="editModeBtn" type="button" aria-pressed="false" aria-label="切换到编辑模式" title="切换到编辑模式">
+                <span class="mode-switch-glyph" aria-hidden="true">✎</span>
+                <span>编辑</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="visual-body">
+          <section class="toolbar-panel">
+            <div class="toolbar-strip">
+              <div class="tool-cluster part-cluster add-cluster">
+                <div class="part-picker" id="addPartPicker">
+                  <button class="part-picker-toggle" id="addPartPickerBtn" type="button" aria-haspopup="listbox" aria-expanded="false">
+                    <span class="part-thumb large is-empty" id="addPartCurrentThumb" aria-hidden="true"></span>
+                    <span class="part-picker-text">
+                      <strong id="addPartCurrentName">选择工件</strong>
+                      <small id="addPartCurrentMeta">工件名 + 轮廓缩略图</small>
+                    </span>
+                    <span class="part-picker-caret" aria-hidden="true">▾</span>
+                  </button>
+                  <div class="part-picker-panel" id="addPartOptions" role="listbox" aria-label="添加工件选择列表"></div>
+                </div>
+                <button class="btn primary" id="addPartBtn" type="button">添加工件</button>
+              </div>
+
+              <div class="tool-cluster primary move-cluster">
+                <label class="tool-input" for="moveXInput">
+                  <span>ΔX</span>
+                  <input id="moveXInput" type="number" step="0.1" aria-label="X 偏移量" placeholder="0">
+                </label>
+                <label class="tool-input" for="moveYInput">
+                  <span>ΔY</span>
+                  <input id="moveYInput" type="number" step="0.1" aria-label="Y 偏移量" placeholder="0">
+                </label>
+                <button class="btn primary" id="moveBtn" type="button">移动</button>
+              </div>
+
+              <div class="tool-cluster rotate-cluster">
+                <label class="tool-input" for="rotateInput">
+                  <span>角度</span>
+                  <input id="rotateInput" type="number" step="1" aria-label="旋转角度" placeholder="0">
+                </label>
+                <button class="btn ghost" id="rotateBtn" type="button">旋转</button>
+              </div>
+
+              <div class="tool-cluster view-cluster">
+                <div class="view-mode-toggle" role="group" aria-label="显示模式切换">
+                  <button class="btn ghost" id="backViewBtn" type="button" aria-pressed="false">反面</button>
+                </div>
+              </div>
+
+              <div class="tool-cluster measure-cluster">
+                <button class="btn ghost" id="measureBtn" type="button">测量</button>
+                <button class="btn ghost" id="clearMeasureBtn" type="button">清除测量</button>
+              </div>
+
+              <div class="tool-cluster command-cluster">
+                <div class="command-group">
+                  <button class="btn ghost" id="undoBtn" type="button">撤销</button>
+                  <button class="btn ghost" id="redoBtn" type="button">重做</button>
+                  <button class="btn primary" id="applyBtn" type="button">应用</button>
+                  <button class="btn warn" id="discardBtn" type="button">丢弃</button>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section class="editor-panel">
+            <div class="editor-stage" id="editorStage">
+              <div class="board-drawing" id="boardDrawing">
+                <div class="svg-preview-stage" id="svgPreviewStage" aria-label="当前板材预览"></div>
+                <canvas id="editorCanvas" class="editor-canvas"></canvas>
+                <svg class="measure-layer" id="measureLayer" aria-hidden="true">
+                  <line class="measure-line" id="measureLine"></line>
+                  <circle class="measure-point" id="measureStartPoint" r="5"></circle>
+                  <circle class="measure-point" id="measureEndPoint" r="5"></circle>
+                </svg>
+                <div class="measure-label" id="measureLabel"></div>
+              </div>
+            </div>
+
+            <div class="editor-footer">
+              <div class="editor-notice" id="editorNotice" hidden role="status" aria-live="polite"></div>
+              <div class="status-group">
+                <span class="status-chip accent"><em>缩放</em> <strong id="zoomLabel">100%</strong></span>
+                <span class="status-chip good"><em>当前板</em> <strong id="currentSheetChip">—</strong></span>
+                <span class="status-chip"><em>当前工件</em> <strong id="currentWorkpieceChip">—</strong></span>
+                <span class="status-chip"><em>坐标</em> <strong id="coordinateChip">x — · y —</strong></span>
+                <span class="status-chip"><em>测量</em> <strong id="measureChip">未测量</strong></span>
+                <span class="status-chip bad"><em>未排工件</em> <strong id="unplacedCountChip">00</strong></span>
+              </div>
+            </div>
+          </section>
+        </div>
+      </section>
+    </section>
+  </main>
+
+  <script src="editor_state.js?v=20260526-3"></script>
+  <script src="canvas_renderer.js?v=20260526-3"></script>
+  <script src="interaction_controller.js?v=20260526-3"></script>
+  <script src="export_serializer.js?v=20260526-3"></script>
+  <script src="bootstrap.js?v=20260526-3"></script>
+</body>
+</html>

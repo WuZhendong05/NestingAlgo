@@ -1,0 +1,4116 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>套料算法服务 · 集成测试工具</title>
+  <style>
+    :root {
+      --bg: #08111d;
+      --bg-2: #0b1524;
+      --surface: rgba(255, 255, 255, 0.03);
+      --surface-2: rgba(255, 255, 255, 0.06);
+      --border: rgba(161, 188, 220, 0.12);
+      --border-2: rgba(161, 188, 220, 0.2);
+      --text: #e4eef9;
+      --muted: #82a0ba;
+      --muted-2: #5d7992;
+      --primary: #49d6c1;
+      --primary-2: #6ab7ff;
+      --success: #74e29b;
+      --warn: #f7c56b;
+      --danger: #ff7f8d;
+      --font-display: "Bahnschrift", "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+      --font-body: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+      --r-xl: 30px;
+      --r-lg: 20px;
+      --r-md: 16px;
+      --r-sm: 12px;
+      --r-xs: 9px;
+      --shadow: 0 30px 80px rgba(0, 0, 0, 0.38);
+    }
+
+    html[data-theme="light"] {
+      --bg: #eef3f8;
+      --bg-2: #ffffff;
+      --surface: rgba(255, 255, 255, 0.8);
+      --surface-2: rgba(233, 240, 248, 0.9);
+      --border: rgba(88, 123, 154, 0.16);
+      --border-2: rgba(88, 123, 154, 0.24);
+      --text: #142434;
+      --muted: #587593;
+      --muted-2: #7890a5;
+      --shadow: 0 24px 60px rgba(34, 60, 86, 0.12);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body { min-height: 100%; }
+    body {
+      margin: 0;
+      background:
+        radial-gradient(ellipse 80% 60% at 15% 0%, rgba(73, 214, 193, 0.12), transparent 58%),
+        radial-gradient(ellipse 60% 50% at 85% 10%, rgba(106, 183, 255, 0.12), transparent 55%),
+        linear-gradient(180deg, var(--bg) 0%, color-mix(in srgb, var(--bg) 92%, #000 8%) 100%);
+      color: var(--text);
+      font-family: var(--font-body);
+      font-size: 14px;
+      line-height: 1.5;
+    }
+
+    button, input, select, textarea {
+      font: inherit;
+      color: inherit;
+    }
+
+    button { cursor: pointer; }
+    textarea { resize: vertical; }
+
+    .app {
+      max-width: 1700px;
+      margin: 0 auto;
+      min-height: 100vh;
+      padding: 18px;
+    }
+
+    .shell {
+      border: 1px solid var(--border);
+      border-radius: var(--r-xl);
+      background: rgba(10, 18, 30, 0.84);
+      backdrop-filter: blur(22px);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+
+    html[data-theme="light"] .shell {
+      background: rgba(255, 255, 255, 0.72);
+    }
+
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      gap: 20px;
+      padding: 24px 28px 18px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .brand {
+      display: flex;
+      gap: 16px;
+      min-width: 0;
+    }
+
+    .brand-mark {
+      width: 52px;
+      height: 52px;
+      border-radius: 18px;
+      background: linear-gradient(135deg, #49d6c1 0%, #6ab7ff 52%, #7b61ff 100%);
+      box-shadow: 0 0 0 1px rgba(255,255,255,0.12) inset, 0 10px 24px rgba(73, 214, 193, 0.2);
+      flex-shrink: 0;
+    }
+
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 10px;
+      margin-bottom: 8px;
+      border-radius: 999px;
+      background: rgba(73, 214, 193, 0.1);
+      border: 1px solid rgba(73, 214, 193, 0.24);
+      color: var(--primary);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .eyebrow::before {
+      content: "";
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: currentColor;
+      box-shadow: 0 0 6px currentColor;
+    }
+
+    .title-wrap h1 {
+      margin: 0 0 6px;
+      font-family: var(--font-display);
+      font-size: 22px;
+      letter-spacing: -0.02em;
+    }
+
+    .subtitle {
+      max-width: 680px;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .config-bar {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .config-group {
+      display: grid;
+      gap: 6px;
+      padding: 9px 11px;
+      border-radius: var(--r-md);
+      background: var(--surface);
+      border: 1px solid var(--border-2);
+      min-width: 148px;
+    }
+
+    .config-group label {
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .config-group input, .config-group select {
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: var(--r-xs);
+      background: color-mix(in srgb, var(--bg-2) 90%, transparent 10%);
+      border: 1px solid color-mix(in srgb, var(--border) 85%, transparent 15%);
+      outline: none;
+    }
+
+    .config-group input:focus, .config-group select:focus,
+    .field input:focus, .field select:focus, .field textarea:focus, .query-bar input:focus {
+      border-color: rgba(73, 214, 193, 0.6);
+      box-shadow: 0 0 0 3px rgba(73, 214, 193, 0.08);
+    }
+
+    .config-actions {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 9px 14px;
+      border-radius: var(--r-xs);
+      border: 1px solid var(--border-2);
+      background: var(--surface);
+      color: var(--text);
+      font-weight: 600;
+      transition: background .18s, transform .18s, border-color .18s;
+      white-space: nowrap;
+    }
+
+    .btn:hover { transform: translateY(-1px); background: var(--surface-2); }
+    .btn.primary {
+      border-color: rgba(73, 214, 193, 0.32);
+      background: rgba(73, 214, 193, 0.14);
+      color: var(--primary);
+    }
+    .btn.danger {
+      border-color: rgba(255, 127, 141, 0.26);
+      background: rgba(255, 127, 141, 0.12);
+      color: #ff9cab;
+    }
+    .btn.sm { padding: 6px 10px; font-size: 12px; }
+    .btn.ghost { background: transparent; }
+
+    .tabs {
+      display: flex;
+      gap: 0;
+      padding: 16px 28px 0;
+      border-bottom: 1px solid var(--border);
+      flex-wrap: wrap;
+    }
+
+    .tab {
+      border: 1px solid transparent;
+      border-bottom: none;
+      border-radius: 14px 14px 0 0;
+      padding: 12px 20px 13px;
+      background: transparent;
+      min-width: 170px;
+      text-align: left;
+      color: var(--muted);
+      transition: background .18s, color .18s, border-color .18s;
+    }
+    .tab strong { display: block; color: inherit; font-size: 13px; }
+    .tab small { display: block; margin-top: 3px; font-size: 11px; color: var(--muted-2); }
+    .tab.active {
+      color: var(--text);
+      background: rgba(255, 255, 255, 0.045);
+      border-color: var(--border-2);
+      margin-bottom: -1px;
+    }
+
+    .panel {
+      display: none;
+      position: relative;
+    }
+    .panel.active { display: block; }
+
+    .request-split,
+    .monitor-layout,
+    .result-layout {
+      min-height: 680px;
+    }
+
+    .request-split {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 0;
+    }
+
+    .request-pane, .response-pane,
+    .monitor-layout, .result-layout, .tests-layout {
+      padding: 26px 28px;
+    }
+
+    .request-pane {
+      border-right: none;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .pane-head,
+    .section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .pane-head h2, .section-head h3 {
+      margin: 0;
+      font-family: var(--font-display);
+      font-size: 16px;
+    }
+
+    .pane-head p, .section-head p {
+      margin: 4px 0 0;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .mode-toggle {
+      display: inline-flex;
+      border: 1px solid var(--border-2);
+      border-radius: var(--r-xs);
+      overflow: hidden;
+      background: var(--surface);
+    }
+    .mode-toggle button {
+      border: none;
+      background: transparent;
+      padding: 8px 13px;
+      color: var(--muted);
+      font-weight: 600;
+    }
+    .mode-toggle button.active {
+      color: var(--primary);
+      background: rgba(73, 214, 193, 0.12);
+    }
+
+    .block {
+      margin-top: 14px;
+      padding: 15px;
+      border-radius: var(--r-md);
+      background: var(--surface);
+      border: 1px solid rgba(161, 188, 220, 0.08);
+    }
+
+    .block-title {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .block-title h4 {
+      margin: 0;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    .field-grid { display: grid; gap: 10px; }
+    .field {
+      display: grid;
+      grid-template-columns: 160px 1fr;
+      gap: 12px;
+      align-items: center;
+    }
+    .field label { color: var(--muted); font-size: 12px; text-align: right; }
+    .field input, .field select, .field textarea {
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: var(--r-xs);
+      border: 1px solid color-mix(in srgb, var(--border) 80%, transparent 20%);
+      background: color-mix(in srgb, var(--bg-2) 90%, transparent 10%);
+      outline: none;
+    }
+    .field textarea { min-height: 180px; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 12px; }
+
+    .table-wrap {
+      border-radius: var(--r-sm);
+      border: 1px solid rgba(161, 188, 220, 0.12);
+      overflow: hidden;
+      background: color-mix(in srgb, var(--bg-2) 95%, transparent 5%);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+    th, td {
+      padding: 9px 10px;
+      border-bottom: 1px solid rgba(161, 188, 220, 0.08);
+      vertical-align: middle;
+    }
+    th {
+      text-align: left;
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+    tr:last-child td { border-bottom: none; }
+    tbody tr:hover td { background: rgba(255, 255, 255, 0.024); }
+    td input {
+      width: 100%;
+      padding: 6px 8px;
+      border-radius: 8px;
+      border: 1px solid color-mix(in srgb, var(--border) 75%, transparent 25%);
+      background: transparent;
+    }
+
+    .toolbar-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 15px;
+    }
+
+    .response-status {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 14px;
+      border-radius: var(--r-sm);
+      border: 1px solid transparent;
+      font-weight: 700;
+    }
+    .response-status.ok { border-color: rgba(116, 226, 155, 0.22); background: rgba(116, 226, 155, 0.08); color: #a8efbf; }
+    .response-status.warn { border-color: rgba(247, 197, 107, 0.22); background: rgba(247, 197, 107, 0.08); color: #f8d98d; }
+    .response-status.err { border-color: rgba(255, 127, 141, 0.22); background: rgba(255, 127, 141, 0.09); color: #ffb8c2; }
+    .response-status .code { font-size: 18px; }
+    .response-status .meta { color: var(--muted); font-weight: 500; }
+
+    .json-block {
+      padding: 14px 15px;
+      border-radius: var(--r-sm);
+      border: 1px solid rgba(161, 188, 220, 0.12);
+      background: rgba(5, 12, 20, 0.7);
+      color: #c3d8ed;
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      font-size: 11.5px;
+      line-height: 1.6;
+      white-space: pre-wrap;
+      word-break: break-word;
+      min-height: 220px;
+    }
+
+    .muted { color: var(--muted); }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      font-size: 11px;
+      white-space: nowrap;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 9px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .badge::before {
+      content: "";
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: currentColor;
+    }
+    .queued { color: #9eb4c7; background: rgba(161,188,220,0.12); }
+    .running { color: #8ecaff; background: rgba(106,183,255,0.14); }
+    .cancelling { color: #f1cc7f; background: rgba(247,197,107,0.12); }
+    .success { color: #9cf5bb; background: rgba(116,226,155,0.12); }
+    .failed { color: #ffb8c2; background: rgba(255,127,141,0.12); }
+    .cancelled { color: #d2c39a; background: rgba(190, 174, 130, 0.12); }
+    .superseded { color: #8f9aa8; background: rgba(143, 154, 168, 0.14); }
+
+    .query-bar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      padding: 14px 16px;
+      border: 1px solid var(--border-2);
+      border-radius: var(--r-md);
+      background: var(--surface);
+    }
+    .query-bar label { color: var(--muted); font-size: 12px; }
+    .query-bar input {
+      min-width: 220px;
+      flex: 0 1 300px;
+      padding: 8px 10px;
+      border-radius: var(--r-xs);
+      border: 1px solid color-mix(in srgb, var(--border) 80%, transparent 20%);
+      background: color-mix(in srgb, var(--bg-2) 90%, transparent 10%);
+      outline: none;
+    }
+    .query-bar .spacer { margin-left: auto; }
+
+    .monitor-grid {
+      display: grid;
+      grid-template-columns: 1.3fr 0.7fr;
+      gap: 16px;
+      margin-top: 16px;
+      align-items: start;
+    }
+
+    .card {
+      padding: 14px;
+      border-radius: var(--r-md);
+      border: 1px solid rgba(161, 188, 220, 0.08);
+      background: var(--surface);
+    }
+
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+    .metric {
+      padding: 12px;
+      border-radius: var(--r-sm);
+      background: rgba(8, 15, 25, 0.5);
+      border: 1px solid rgba(161, 188, 220, 0.07);
+    }
+    .metric .label { color: var(--muted); font-size: 11px; margin-bottom: 6px; }
+    .metric .value { font-size: 22px; font-family: var(--font-display); line-height: 1; }
+    .metric .desc { margin-top: 5px; color: var(--muted-2); font-size: 11px; }
+
+    .list {
+      display: grid;
+      gap: 8px;
+    }
+    .list-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 9px 11px;
+      border-radius: var(--r-xs);
+      background: rgba(8, 15, 25, 0.5);
+      border: 1px solid rgba(161, 188, 220, 0.07);
+      font-size: 12px;
+    }
+    .list-row small { color: var(--muted); }
+
+    .result-layout {
+      display: grid;
+      grid-template-columns: 360px 1fr;
+      gap: 16px;
+      align-items: start;
+    }
+
+    .result-left,
+    .result-right {
+      display: grid;
+      gap: 14px;
+    }
+
+    .sheet-tabs {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .sheet-tab {
+      padding: 7px 12px;
+      border-radius: var(--r-xs);
+      border: 1px solid var(--border-2);
+      background: var(--surface);
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .sheet-tab.active {
+      color: var(--primary);
+      border-color: rgba(73, 214, 193, 0.3);
+      background: rgba(73, 214, 193, 0.12);
+    }
+
+    .canvas-stage {
+      min-height: 520px;
+      border-radius: var(--r-lg);
+      border: 1px solid rgba(161, 188, 220, 0.12);
+      background: radial-gradient(ellipse 65% 60% at 50% 40%, rgba(20, 30, 45, 0.95) 0%, rgba(7, 12, 19, 0.98) 100%);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .editor-card {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      min-height: 820px;
+    }
+
+    .editor-stage {
+      flex: 1;
+      min-height: 720px;
+      border-radius: var(--r-lg);
+      border: 1px solid rgba(161, 188, 220, 0.12);
+      overflow: hidden;
+      background: #ffffff;
+    }
+
+    .result-editor-frame {
+      display: block;
+      width: 100%;
+      height: 100%;
+      min-height: 720px;
+      border: 0;
+      background: #ffffff;
+    }
+
+    .canvas-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    canvas { display: block; }
+
+    .legend {
+      display: grid;
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .legend-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      color: #d7e2f0;
+      font-size: 11px;
+    }
+    .swatch {
+      width: 12px;
+      height: 12px;
+      border-radius: 4px;
+      flex-shrink: 0;
+    }
+
+    .tests-layout .test-groups {
+      display: grid;
+      gap: 18px;
+    }
+    .test-group-title {
+      margin: 0;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+      font-family: var(--font-display);
+      font-size: 14px;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+    .test-cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      gap: 12px;
+    }
+    .test-card {
+      padding: 14px 15px;
+      border-radius: var(--r-md);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      display: grid;
+      gap: 10px;
+    }
+    .test-card.pass { border-color: rgba(116, 226, 155, 0.2); }
+    .test-card.fail { border-color: rgba(255, 127, 141, 0.2); }
+    .test-card-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .test-title { font-weight: 700; line-height: 1.35; }
+    .test-desc { color: var(--muted); font-size: 12px; line-height: 1.5; }
+    .test-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .test-status {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .test-status::before {
+      content: "";
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: currentColor;
+    }
+    .test-status.pass { color: var(--success); }
+    .test-status.fail { color: var(--danger); }
+    .test-status.pending { color: var(--muted); }
+
+    .log-panel {
+      border-top: 1px solid var(--border);
+    }
+    .log-header {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 12px 24px;
+      user-select: none;
+      cursor: pointer;
+    }
+    .log-body {
+      padding: 0 24px 16px;
+      display: grid;
+      gap: 6px;
+      max-height: 220px;
+      overflow: auto;
+    }
+    .log-body.collapsed { display: none; }
+    .log-entry {
+      display: grid;
+      grid-template-columns: 90px 60px 1fr auto;
+      gap: 10px;
+      align-items: start;
+      padding: 9px 11px;
+      border-radius: var(--r-xs);
+      background: rgba(8, 15, 25, 0.5);
+      border: 1px solid rgba(161, 188, 220, 0.06);
+      font-size: 11.5px;
+    }
+    .log-ts { color: var(--muted-2); font-family: ui-monospace, Consolas, monospace; }
+    .log-method { font-weight: 800; font-size: 10px; letter-spacing: 0.04em; }
+    .log-method.get { color: #9cf5bb; }
+    .log-method.post { color: #8ecaff; }
+    .log-url { color: #b8cbe0; font-family: ui-monospace, Consolas, monospace; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .log-result.ok { color: var(--success); font-weight: 700; }
+    .log-result.err { color: var(--danger); font-weight: 700; }
+
+    .row-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .small-note {
+      color: var(--muted-2);
+      font-size: 11px;
+    }
+
+    .error-note {
+      color: #ffbac3;
+      font-size: 12px;
+    }
+
+    .tag-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 9px;
+      border-radius: 999px;
+      background: rgba(255,255,255,0.04);
+      border: 1px solid var(--border);
+      font-size: 11px;
+      white-space: nowrap;
+    }
+
+    .validator-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      gap: 10px;
+    }
+
+    .validator-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 11px;
+      border-radius: var(--r-sm);
+      background: rgba(8, 15, 25, 0.5);
+      border: 1px solid rgba(161, 188, 220, 0.08);
+      font-size: 12px;
+    }
+    .validator-icon {
+      width: 22px;
+      height: 22px;
+      border-radius: 7px;
+      display: grid;
+      place-items: center;
+      font-weight: 900;
+      font-size: 11px;
+      flex-shrink: 0;
+    }
+    .validator-icon.pass { color: var(--success); background: rgba(116,226,155,0.12); border: 1px solid rgba(116,226,155,0.18); }
+    .validator-icon.fail { color: var(--danger); background: rgba(255,127,141,0.12); border: 1px solid rgba(255,127,141,0.18); }
+    .validator-icon.skip { color: var(--muted); background: rgba(161,188,220,0.08); border: 1px solid var(--border); }
+
+    .tooltip {
+      position: fixed;
+      z-index: 20;
+      pointer-events: none;
+      max-width: 320px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: rgba(6, 10, 16, 0.92);
+      border: 1px solid rgba(161, 188, 220, 0.18);
+      color: #d8e7f5;
+      font-size: 11px;
+      box-shadow: 0 12px 24px rgba(0,0,0,0.25);
+      display: none;
+    }
+    .tooltip strong { display: block; margin-bottom: 4px; color: #fff; }
+
+    .toast-region {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      z-index: 30;
+      display: grid;
+      gap: 10px;
+      width: max-content;
+      max-width: min(360px, calc(100vw - 32px));
+      pointer-events: none;
+    }
+
+    .toast {
+      padding: 11px 14px;
+      border-radius: 14px;
+      border: 1px solid rgba(161, 188, 220, 0.18);
+      background: rgba(6, 10, 16, 0.94);
+      color: #d8e7f5;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.26);
+      font-size: 12px;
+      line-height: 1.5;
+      opacity: 0;
+      transform: translateY(-6px);
+      transition: opacity .18s ease, transform .18s ease;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .toast.success {
+      border-color: rgba(116, 226, 155, 0.28);
+      background: rgba(8, 24, 18, 0.95);
+      color: #a8efbf;
+    }
+
+    .toast.info {
+      border-color: rgba(106, 183, 255, 0.26);
+      background: rgba(7, 17, 30, 0.96);
+      color: #b7dcff;
+    }
+
+    .toast.error {
+      border-color: rgba(255, 127, 141, 0.28);
+      background: rgba(32, 10, 14, 0.96);
+      color: #ffc1ca;
+    }
+
+    .hidden { display: none !important; }
+
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-thumb { background: rgba(161,188,220,0.18); border-radius: 999px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+
+    @media (max-width: 1280px) {
+      .request-split, .monitor-grid, .result-layout { grid-template-columns: 1fr; }
+      .request-pane { border-right: none; border-bottom: 1px solid var(--border); }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="shell">
+      <header class="topbar">
+        <div class="brand">
+          <div class="brand-mark" aria-hidden="true"></div>
+          <div class="title-wrap">
+            <div class="eyebrow">Integration Test Tool</div>
+            <h1>套料算法服务 · 集成测试工具</h1>
+            <div class="subtitle">单文件 HTML 工具，内置请求构造、任务监控、结果可视化、预设用例与自动校验；支持本地配置保存与结果缓存。</div>
+          </div>
+        </div>
+        <div class="config-bar">
+          <div class="config-group">
+            <label for="baseUrlInput">服务根地址</label>
+            <input id="baseUrlInput" type="text" />
+          </div>
+          <div class="config-group">
+            <label for="apiKeyInput">API Key</label>
+            <input id="apiKeyInput" type="password" placeholder="可为空" />
+          </div>
+          <div class="config-group">
+            <label for="pollIntervalInput">轮询间隔（秒）</label>
+            <input id="pollIntervalInput" type="number" min="1" max="30" step="1" />
+          </div>
+          <div class="config-group">
+            <label for="requestTimeoutInput">请求超时（秒）</label>
+            <input id="requestTimeoutInput" type="number" min="5" max="120" step="1" />
+          </div>
+          <div class="config-group">
+            <label for="themeSelect">主题</label>
+            <select id="themeSelect">
+              <option value="dark">深色</option>
+              <option value="light">浅色</option>
+            </select>
+          </div>
+          <div class="config-actions">
+            <button id="saveConfigBtn" class="btn primary" type="button">保存配置</button>
+            <button id="resetConfigBtn" class="btn" type="button">恢复默认</button>
+          </div>
+        </div>
+      </header>
+
+      <nav class="tabs" aria-label="主功能区">
+        <button class="tab active" data-tab="requestTab" type="button"><strong>Request Builder</strong><small>构建并发送 POST /nest</small></button>
+        <button class="tab" data-tab="monitorTab" type="button"><strong>Task Monitor</strong><small>查询 / 取消 / 轮询</small></button>
+        <button class="tab" data-tab="resultTab" type="button"><strong>Result Viewer</strong><small>结果渲染与自动校验</small></button>
+        <button class="tab" data-tab="testsTab" type="button"><strong>Test Cases</strong><small>AC-01 ~ AC-18 预设用例</small></button>
+      </nav>
+
+      <section id="requestTab" class="panel active"></section>
+      <section id="monitorTab" class="panel"></section>
+      <section id="resultTab" class="panel"></section>
+      <section id="testsTab" class="panel"></section>
+
+      <section class="log-panel">
+        <div class="log-header" id="logHeader">
+          <h3 style="margin:0;font-family:var(--font-display);font-size:13px;color:var(--muted);">HTTP 日志</h3>
+          <span class="pill" id="logCount">0 条</span>
+          <span class="pill" id="pollStatus">轮询关闭</span>
+          <button id="clearLogsBtn" class="btn sm ghost" type="button" style="margin-left:auto;">清空日志</button>
+          <button id="exportLogsBtn" class="btn sm ghost" type="button">导出日志</button>
+          <button id="toggleLogBtn" class="btn sm ghost" type="button">收起</button>
+        </div>
+        <div class="log-body" id="logBody"></div>
+      </section>
+    </div>
+  </div>
+
+  <div id="tooltip" class="tooltip"></div>
+  <div id="toastRegion" class="toast-region" aria-live="polite" aria-atomic="true"></div>
+
+  <script>
+    const STORAGE = {
+      config: 'integrate_test_tool.config',
+      tasks: 'integrate_test_tool.tasks',
+      logs: 'integrate_test_tool.logs',
+      result: 'integrate_test_tool.result',
+      lastRequest: 'integrate_test_tool.lastRequest',
+      requestMode: 'integrate_test_tool.requestMode',
+      logCollapsed: 'integrate_test_tool.logCollapsed',
+      requestHistory: 'integrate_test_tool.requestHistory'
+    };
+
+    const REQUEST_HISTORY_LIMIT = 50;
+
+    function inferPreferredApiBaseUrl() {
+      if (window.location.protocol === 'http:' || window.location.protocol === 'https:') {
+        return window.location.origin;
+      }
+      return 'http://127.0.0.1:8080';
+    }
+
+    const DEFAULT_DIRECT_API_BASE_URL = 'http://127.0.0.1:8080';
+
+    const DEFAULT_CONFIG = {
+      baseUrl: inferPreferredApiBaseUrl(),
+      apiKey: '',
+      pollIntervalSec: 2,
+      requestTimeoutSec: 30,
+      theme: 'dark'
+    };
+
+    const uniqueSheetId = (() => {
+      let lastDatePart = '';
+      let lastTimestampNs = 0n;
+      return () => {
+        const now = new Date();
+        const pad = (n, width = 2) => String(n).padStart(width, '0');
+        const datePart = `${pad(now.getFullYear() % 100)}${pad(now.getMonth() + 1)}${pad(now.getDate())}`;
+        if (datePart !== lastDatePart) {
+          lastDatePart = datePart;
+          lastTimestampNs = 0n;
+        }
+        const midnight = new Date(now);
+        midnight.setHours(0, 0, 0, 0);
+        let timestampNs = BigInt(now.getTime() - midnight.getTime()) * 1000000n;
+        if (window.performance && typeof window.performance.now === 'function') {
+          const fractionalMs = window.performance.now() % 1;
+          timestampNs += BigInt(Math.floor(fractionalMs * 1000000));
+        }
+        if (timestampNs <= lastTimestampNs) {
+          timestampNs = lastTimestampNs + 1n;
+        }
+        lastTimestampNs = timestampNs;
+        return `PB${datePart}${timestampNs.toString()}`;
+      };
+    })();
+
+    const SAMPLE_REQUEST = {
+      taskId: 'NEST-20260512-001',
+      triggerType: '1',
+      timeoutSeconds: 300,
+      trimming: '0',
+      trimming_gap: 0,
+      trimming_min_width: 0,
+      trimming_min_length: 0,
+      sheets: [
+        {
+          sheetId: uniqueSheetId(),
+          sizeType: 'S1',
+          utilization: 0.85,
+          tailSheetUtilization: 0.15,
+          partSpacing: 11,
+          length: 2440,
+          width: 1220,
+          height: 18,
+          material: 'Q235',
+          marginTop: 10,
+          marginBottom: 10,
+          marginLeft: 10,
+          marginRight: 10
+        }
+      ],
+      productionOrders: [
+        {
+          morderNo: 'MO-240601-001',
+          materialSpecification: '24031101X38-260129',
+          planarGraphKey: 'c1acf9788c08452cbc332a7a902c2e8d',
+          panelMaterialCode: 'Q235',
+          quantity: 5,
+          marginX: 1.5,
+          marginY: 1.5,
+          pbToolList: [
+            {
+              equipmentNo: 'CNC-01',
+              equipmentName: '五轴加工中心',
+              serial: 1,
+              toolNo: 'T01',
+              toolName: '直柄铣刀 6mm',
+              toolHolderModel: 'HSK-63F',
+              overhangLength: 35,
+              effectiveLength: 30,
+              cuttingEdgeLength: 18,
+              overallToolLength: 75,
+              fixedKnifeFlag: '是',
+              toolChangePriority: 1
+            }
+          ]
+        },
+        {
+          morderNo: 'MO-240601-002',
+          materialSpecification: '24031101X38-260129',
+          planarGraphKey: 'f91d39198e05414bb35f37490c92dc6a',
+          panelMaterialCode: 'Q235',
+          quantity: 3,
+          marginX: 2,
+          marginY: 2,
+          pbToolList: [
+            {
+              equipmentNo: 'CNC-01',
+              toolNo: 'T15',
+              toolName: '直柄铣刀 6mm',
+              toolHolderModel: 'HSK-63F',
+              overhangLength: 35,
+              effectiveLength: 30,
+              cuttingEdgeLength: 18,
+              overallToolLength: 75,
+              fixedKnifeFlag: '是',
+              serial: 1,
+              toolChangePriority: 1
+            },
+            {
+              equipmentNo: 'CNC-02',
+              toolNo: 'T67',
+              toolName: '球头铣刀 4mm',
+              toolHolderModel: 'BT-40',
+              overhangLength: 40,
+              effectiveLength: 25,
+              cuttingEdgeLength: 15,
+              overallToolLength: 80
+            }
+          ]
+        }
+      ]
+    };
+
+    const TEST_CASES = [
+      { ac: 'AC-01', title: '合法请求入队', description: '提交合法请求，期望 202 Accepted 并进入 QUEUED。', build: () => clone(SAMPLE_REQUEST) },
+      { ac: 'AC-02', title: '同版本重复提交', description: '同一 taskId 再次提交相同请求体，期望命中相同版本快照或缓存结果。', build: () => clone(SAMPLE_REQUEST) },
+      { ac: 'AC-03', title: '同 taskId 新版本切换', description: '同 taskId 轻微调整参数后再次提交，观察服务端生成新 requestHash 并切换最新版本。', build: () => {
+          const req = clone(SAMPLE_REQUEST);
+          req.sheets[0].partSpacing = 12;
+          return req;
+        } },
+      { ac: 'AC-04', title: '状态机流转完整', description: '通过轮询观察 QUEUED → RUNNING → SUCCESS/FAILED。', build: () => clone(SAMPLE_REQUEST) },
+      { ac: 'AC-05', title: '运行中取消', description: '运行中任务发起取消，观察 CANCELLING / CANCELLED。', build: () => clone(SAMPLE_REQUEST) },
+      { ac: 'AC-06', title: 'CANCELLING 过渡态', description: '取消后继续轮询，直到最终 CANCELLED。', build: () => clone(SAMPLE_REQUEST) },
+      { ac: 'AC-07', title: '终态取消返回快照', description: '对 SUCCESS / FAILED / CANCELLED 终态任务重复取消，期望返回当前终态快照而非 4xx。', build: () => clone(SAMPLE_REQUEST) },
+      { ac: 'AC-08', title: 'result 必填字段', description: '成功结果应包含 sheets、contours、unplacedParts。', build: () => clone(SAMPLE_REQUEST) },
+      { ac: 'AC-09', title: 'contourId 引用完整', description: '校验 contours 与 parts/unplacedParts 引用一致。', build: () => clone(SAMPLE_REQUEST) },
+      { ac: 'AC-10', title: 'utilization 取值范围', description: '检查板材和整体利用率是否在 [0,1]。', build: () => clone(SAMPLE_REQUEST) },
+      { ac: 'AC-11', title: '坐标轴原点校验', description: '验证坐标系是否遵循 bottom-left 原点约定。', build: () => clone(SAMPLE_REQUEST) },
+      { ac: 'AC-12', title: 'grain 约束遵从', description: '验证带方向约束的零件放置是否合法。', build: () => clone(SAMPLE_REQUEST) },
+      { ac: 'AC-13', title: 'partSpacing 间距', description: '调整 partSpacing 参数后观察最小间距是否满足要求。', build: () => { const req = clone(SAMPLE_REQUEST); req.sheets[0].partSpacing = 5; return req; } },
+      { ac: 'AC-14', title: 'margin 留边', description: '检查板材四边留边区域是否未被占用。', build: () => clone(SAMPLE_REQUEST) },
+      { ac: 'AC-15', title: '孔洞禁止放置', description: '带孔轮廓结果应正确渲染镂空区域。', build: () => clone(SAMPLE_REQUEST) },
+      { ac: 'AC-16', title: '超时任务 FAILED', description: '超过 timeoutSeconds 后任务应进入 FAILED。', build: () => { const req = clone(SAMPLE_REQUEST); req.timeoutSeconds = 30; return req; } },
+      { ac: 'AC-17', title: '并发提交', description: '批量提交多个 taskId，观察任务互不干扰。', build: () => {
+          const req = clone(SAMPLE_REQUEST);
+          req.taskId = uniqueTaskId();
+          return req;
+        } },
+      { ac: 'AC-18', title: '缺少 X-Api-Key', description: '临时清空 API Key 后提交，验证认证失败分支。', build: () => clone(SAMPLE_REQUEST), configOverride: { apiKey: '' } }
+    ];
+
+    const state = {
+      config: loadConfig(),
+      requestMode: localStorage.getItem(STORAGE.requestMode) || 'form',
+      requestForm: loadLastRequest(),
+      requestJsonText: '',
+      response: null,
+      requestHistory: loadRequestHistory(),
+      tasks: loadJson(STORAGE.tasks, []),
+      logs: loadJson(STORAGE.logs, []),
+      currentResult: loadJson(STORAGE.result, null),
+      currentSheetIndex: 0,
+      canvasZoom: 1,
+      selectedTaskId: '',
+      pollingEnabled: true,
+      pollingBusy: new Set(),
+      pollTimer: null,
+      storageNotice: '',
+      logCollapsed: localStorage.getItem(STORAGE.logCollapsed) === '1',
+      canvasHover: null,
+      lastRequestOutcome: null,
+      resultEditorBridge: {
+        embeddedWindow: null,
+        popupWindow: null,
+        popupUrl: null,
+        payload: null,
+      },
+      resultTabRenderKey: null,
+      jsonError: '',
+      pendingRequestTabRefresh: false,
+      selectedTab: 'requestTab'
+    };
+
+    if (!state.requestForm.taskId) state.requestForm.taskId = uniqueTaskId();
+    state.requestJsonText = prettyJson(state.requestForm);
+
+    const els = {
+      baseUrlInput: document.getElementById('baseUrlInput'),
+      apiKeyInput: document.getElementById('apiKeyInput'),
+      pollIntervalInput: document.getElementById('pollIntervalInput'),
+      requestTimeoutInput: document.getElementById('requestTimeoutInput'),
+      themeSelect: document.getElementById('themeSelect'),
+      requestTab: document.getElementById('requestTab'),
+      monitorTab: document.getElementById('monitorTab'),
+      resultTab: document.getElementById('resultTab'),
+      testsTab: document.getElementById('testsTab'),
+      logBody: document.getElementById('logBody'),
+      logCount: document.getElementById('logCount'),
+      pollStatus: document.getElementById('pollStatus'),
+      logHeader: document.getElementById('logHeader'),
+      tooltip: document.getElementById('tooltip'),
+      toastRegion: document.getElementById('toastRegion')
+    };
+
+    function clone(value) {
+      return value == null ? value : JSON.parse(JSON.stringify(value));
+    }
+
+    function loadJson(key, fallback, storage = localStorage) {
+      try {
+        const raw = storage.getItem(key);
+        return raw ? JSON.parse(raw) : fallback;
+      } catch (err) {
+        return fallback;
+      }
+    }
+
+    function loadConfig() {
+      const raw = loadJson(STORAGE.config, DEFAULT_CONFIG);
+      return { ...DEFAULT_CONFIG, ...raw };
+    }
+
+    function loadLastRequest() {
+      const request = normalizeRequestObject(loadJson(STORAGE.lastRequest, clone(SAMPLE_REQUEST)));
+      return isCompleteRequestForm(request) ? request : clone(SAMPLE_REQUEST);
+    }
+
+    function loadRequestHistory() {
+      const history = loadJson(STORAGE.requestHistory, [], sessionStorage);
+      if (!Array.isArray(history)) return [];
+      return history
+        .slice(0, REQUEST_HISTORY_LIMIT)
+        .map(entry => ({
+          sentAt: String(entry?.sentAt || ''),
+          requestText: String(entry?.requestText || '')
+        }))
+        .filter(entry => entry.sentAt || entry.requestText);
+    }
+
+    function saveConfig() {
+      localStorage.setItem(STORAGE.config, JSON.stringify(state.config));
+    }
+
+    function truncateText(value, maxLength = 4096) {
+      const text = String(value == null ? '' : value);
+      if (text.length <= maxLength) return text;
+      return `${text.slice(0, Math.max(0, maxLength - 1))}…`;
+    }
+
+    function compactSheetForStorage(sheet, minimal = false) {
+      if (!sheet || typeof sheet !== 'object') return sheet;
+      const compact = { ...sheet };
+      delete compact.frontPreviewSvg;
+      delete compact.backPreviewSvg;
+      if (minimal) {
+        delete compact.parts;
+      } else if (Array.isArray(compact.parts) && compact.parts.length > 120) {
+        compact.parts = compact.parts.slice(0, 120);
+      }
+      return compact;
+    }
+
+    function compactResultForStorage(result, minimal = false) {
+      if (!looksLikeBusinessResult(result)) return result;
+      const compact = {
+        ...result,
+        successfulMorders: Array.isArray(result.successfulMorders) ? result.successfulMorders.slice(0, 120) : [],
+        failedMorders: Array.isArray(result.failedMorders) ? result.failedMorders.slice(0, 120) : [],
+        unplacedParts: Array.isArray(result.unplacedParts) ? result.unplacedParts.slice(0, minimal ? 30 : 120) : [],
+        sheets: Array.isArray(result.sheets) ? result.sheets.map(sheet => compactSheetForStorage(sheet, minimal)) : []
+      };
+      if (minimal) {
+        delete compact.contours;
+      }
+      return compact;
+    }
+
+    function compactResponseForStorage(response, minimal = false) {
+      if (!response || typeof response !== 'object') return null;
+      const bodyJson = response.bodyJson && typeof response.bodyJson === 'object'
+        ? normalizeTaskEnvelope(response.bodyJson)
+        : null;
+      return {
+        ok: Boolean(response.ok),
+        status: response.status ?? null,
+        statusText: response.statusText || '',
+        durationMs: Number.isFinite(Number(response.durationMs)) ? Number(response.durationMs) : null,
+        bodyText: truncateText(response.bodyText || '', minimal ? 1024 : 4096),
+        bodyJson: bodyJson ? {
+          taskId: bodyJson.taskId,
+          requestHash: bodyJson.requestHash,
+          taskStatus: bodyJson.taskStatus,
+          queuePosition: bodyJson.queuePosition,
+          submittedAt: bodyJson.submittedAt,
+          startedAt: bodyJson.startedAt,
+          finishedAt: bodyJson.finishedAt,
+          failureSummary: bodyJson.failureSummary,
+          result: bodyJson.result ? compactResultForStorage(bodyJson.result, minimal) : null,
+        } : null,
+      };
+    }
+
+    function compactTaskForStorage(task, minimal = false) {
+      if (!task || typeof task !== 'object') return task;
+      const compact = {
+        ...task,
+        result: task.result ? compactResultForStorage(task.result, minimal) : null,
+        lastResponse: compactResponseForStorage(task.lastResponse, minimal)
+      };
+      if (minimal) {
+        delete compact.requestSnapshot;
+      }
+      return compact;
+    }
+
+    function updatePollStatus() {
+      const label = state.pollingEnabled ? '轮询开启' : '轮询关闭';
+      els.pollStatus.textContent = state.storageNotice ? `${label} · 缓存降级` : label;
+      els.pollStatus.title = state.storageNotice || label;
+    }
+
+    function escapeHtml(value) {
+      return String(value == null ? '' : value)
+        .replaceAll('&', '&amp;')
+        .replaceAll('<', '&lt;')
+        .replaceAll('>', '&gt;')
+        .replaceAll('"', '&quot;')
+        .replaceAll("'", '&#39;');
+    }
+
+    function prettyJson(value) {
+      return JSON.stringify(value, null, 2);
+    }
+
+    function nowIso() {
+      return new Date().toISOString();
+    }
+
+    function formatDateTime(value) {
+      if (!value) return '—';
+      const date = new Date(value);
+      if (Number.isNaN(date.getTime())) return String(value);
+      return date.toLocaleString('zh-CN', { hour12: false });
+    }
+
+    function showToast(message, type = 'info') {
+      if (!els.toastRegion) return;
+      const toast = document.createElement('div');
+      toast.className = `toast ${type}`;
+      toast.textContent = message;
+      els.toastRegion.appendChild(toast);
+      requestAnimationFrame(() => toast.classList.add('show'));
+      while (els.toastRegion.children.length > 4) {
+        els.toastRegion.removeChild(els.toastRegion.firstElementChild);
+      }
+      window.setTimeout(() => {
+        toast.classList.remove('show');
+        window.setTimeout(() => toast.remove(), 220);
+      }, 2200);
+    }
+
+    function uniqueTaskId() {
+      const d = new Date();
+      const pad = (n, w = 2) => String(n).padStart(w, '0');
+      return `NEST-${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}-${pad(Math.floor(Math.random() * 1000), 3)}`;
+    }
+
+    function normalizeBaseUrl(url) {
+      return (url || '').trim().replace(/\/+$/, '');
+    }
+
+    function buildUrl(path, baseUrl = state.config.baseUrl) {
+      const base = normalizeBaseUrl(baseUrl);
+      if (!base) throw new Error('服务根地址不能为空');
+      return new URL(path, base + '/').toString();
+    }
+
+    function getBaseUrlCandidates() {
+      const candidates = [state.config.baseUrl, inferPreferredApiBaseUrl(), DEFAULT_DIRECT_API_BASE_URL]
+        .map(normalizeBaseUrl)
+        .filter(Boolean);
+      return [...new Set(candidates)];
+    }
+
+    function setTheme(theme) {
+      document.documentElement.dataset.theme = theme;
+      state.config.theme = theme;
+      els.themeSelect.value = theme;
+    }
+
+    function saveState() {
+      const attempts = [
+        { minimal: false, logLimit: 200, taskLimit: 120, notice: '' },
+        { minimal: false, logLimit: 80, taskLimit: 48, notice: '本地缓存已满，已自动精简日志和任务快照。' },
+        { minimal: true, logLimit: 40, taskLimit: 20, notice: '本地缓存已满，已暂停持久化大结果，仅保留轻量任务摘要。' }
+      ];
+
+      for (const attempt of attempts) {
+        try {
+          localStorage.setItem(STORAGE.tasks, JSON.stringify(state.tasks.slice(0, attempt.taskLimit).map(task => compactTaskForStorage(task, attempt.minimal))));
+          localStorage.setItem(STORAGE.logs, JSON.stringify(state.logs.slice(0, attempt.logLimit).map(entry => ({
+            ...entry,
+            statusLabel: truncateText(entry.statusLabel || '', 240)
+          }))));
+          localStorage.setItem(STORAGE.result, JSON.stringify(state.currentResult ? {
+            ...state.currentResult,
+            result: state.currentResult.result ? compactResultForStorage(state.currentResult.result, attempt.minimal) : state.currentResult.result
+          } : null));
+          localStorage.setItem(STORAGE.lastRequest, JSON.stringify(normalizeRequestObject(state.requestForm || SAMPLE_REQUEST)));
+          localStorage.setItem(STORAGE.requestMode, state.requestMode);
+          localStorage.setItem(STORAGE.logCollapsed, state.logCollapsed ? '1' : '0');
+          saveConfig();
+          state.storageNotice = attempt.notice;
+          updatePollStatus();
+          return true;
+        } catch (err) {
+          // Try a smaller persisted footprint before giving up.
+        }
+      }
+
+      state.storageNotice = '本地缓存当前不可写，当前页功能不受影响，但刷新后不会保留最新日志与状态。';
+      updatePollStatus();
+      return false;
+    }
+
+    function persistRequestState({ rerender = false } = {}) {
+      state.requestForm = normalizeRequestObject(state.requestForm);
+      state.requestJsonText = prettyJson(state.requestForm);
+      saveState();
+      if (rerender) renderRequestTab();
+    }
+
+    function persistRequestHistory() {
+      state.requestHistory = state.requestHistory.slice(0, REQUEST_HISTORY_LIMIT);
+      try {
+        sessionStorage.setItem(STORAGE.requestHistory, JSON.stringify(state.requestHistory));
+      } catch (err) {
+        // Keep request history available in memory even if session storage is not writable.
+      }
+    }
+
+    function addRequestHistoryEntry(requestBody) {
+      const requestText = prettyJson(normalizeRequestObject(requestBody));
+      const exists = state.requestHistory.some(entry => entry.requestText === requestText);
+      if (exists) {
+        return false;
+      }
+      state.requestHistory.unshift({
+        sentAt: nowIso(),
+        requestText
+      });
+      persistRequestHistory();
+      return true;
+    }
+
+    function clearRequestHistory() {
+      state.requestHistory = [];
+      persistRequestHistory();
+      renderRequestTab();
+    }
+
+    function addLog(entry) {
+      state.logs.unshift({
+        ts: new Date().toLocaleTimeString('zh-CN', { hour12: false }),
+        ...entry
+      });
+      if (state.logs.length > 200) state.logs.length = 200;
+      saveState();
+      renderLogs();
+    }
+
+    function setActiveTab(tabId) {
+      state.selectedTab = tabId;
+      document.querySelectorAll('.tab, .panel').forEach(node => node.classList.remove('active'));
+      document.querySelector(`.tab[data-tab="${tabId}"]`)?.classList.add('active');
+      document.getElementById(tabId)?.classList.add('active');
+      if (tabId === 'resultTab' && state.currentResult) {
+        renderResultTab();
+      }
+    }
+
+    function setPath(obj, path, value) {
+      const parts = path.split('.');
+      let cur = obj;
+      for (let i = 0; i < parts.length - 1; i++) {
+        const key = parts[i];
+        if (!(key in cur) || cur[key] == null) cur[key] = Number.isInteger(Number(parts[i + 1])) ? [] : {};
+        cur = cur[key];
+      }
+      cur[parts[parts.length - 1]] = value;
+    }
+
+    function getPath(obj, path) {
+      return path.split('.').reduce((acc, key) => acc?.[key], obj);
+    }
+
+    function normalizeString(value, fallback = '') {
+      return value == null ? fallback : String(value);
+    }
+
+    function numberOrEmpty(value, defaultValue = '') {
+      if (value === '' || value == null) return defaultValue;
+      const num = Number(value);
+      return Number.isFinite(num) ? num : defaultValue;
+    }
+
+    function normalizeTrimming(value) {
+      const normalized = value === true ? '1' : String(value == null ? '' : value).trim();
+      return normalized === '1' ? '1' : '0';
+    }
+
+    function parseCommaList(value) {
+      return String(value ?? '')
+        .split(',')
+        .map(s => s.trim())
+        .filter(Boolean);
+    }
+
+    function collectEntries(...sources) {
+      const entries = [];
+      sources.forEach(source => {
+        if (Array.isArray(source)) {
+          entries.push(...source);
+        } else if (typeof source === 'string') {
+          entries.push(...parseCommaList(source));
+        } else if (source && typeof source === 'object') {
+          entries.push(source);
+        }
+      });
+      return entries;
+    }
+
+    function normalizeToolEntry(entry) {
+      if (!entry || typeof entry !== 'object') return null;
+      const toolNo = normalizeString(entry.toolNo ?? '').trim();
+      const equipmentNo = normalizeString(entry.equipmentNo ?? '').trim();
+      const normalized = {};
+      if (equipmentNo) normalized.equipmentNo = equipmentNo;
+      if (toolNo) normalized.toolNo = toolNo;
+      const stringFields = [
+        ['equipmentName', entry.equipmentName],
+        ['toolName', entry.toolName],
+        ['toolHolderModel', entry.toolHolderModel],
+        ['fixedKnifeFlag', entry.fixedKnifeFlag]
+      ];
+      // Debug tool: pass through exactly what was entered. No default injection;
+      // the server validates required fields and reports errors per order.
+      stringFields.forEach(([key, value]) => {
+        if (value == null || String(value).trim() === '') return;
+        normalized[key] = String(value);
+      });
+      const numberFields = [
+        ['serial', entry.serial ?? entry.toolSerial ?? entry.tool_serial],
+        ['overhangLength', entry.overhangLength ?? entry.overhang_length],
+        ['effectiveLength', entry.effectiveLength ?? entry.effective_length],
+        ['cuttingEdgeLength', entry.cuttingEdgeLength ?? entry.cutting_edge_length],
+        ['overallToolLength', entry.overallToolLength ?? entry.overall_tool_length],
+        ['toolChangePriority', entry.toolChangePriority ?? entry.tool_change_priority]
+      ];
+      numberFields.forEach(([key, value]) => {
+        const normalizedValue = numberOrEmpty(value);
+        if (normalizedValue !== '') normalized[key] = normalizedValue;
+      });
+      return normalized;
+    }
+
+    function normalizeToolList(entries) {
+      // Debug tool: keep every entry in input order. No dedup by toolNo and no
+      // reordering — merging rules (full identity) are exercised server-side.
+      const normalized = [];
+      collectEntries(entries).forEach(entry => {
+        const tool = normalizeToolEntry(entry);
+        if (tool) normalized.push(tool);
+      });
+      return normalized;
+    }
+
+    function formatToolEntryForInput(tool) {
+      const normalized = normalizeToolEntry(tool);
+      if (!normalized) return '';
+      const parts = [];
+      if (normalized.equipmentNo) parts.push(normalized.equipmentNo);
+      if (normalized.toolNo) parts.push(normalized.toolNo);
+      if (normalized.toolName) parts.push(normalized.toolName);
+      return parts.join(':') || '';
+    }
+
+    function formatToolListForInput(list) {
+      return JSON.stringify(Array.isArray(list) ? list : []);
+    }
+
+    function normalizeSheetRequest(sheet, request) {
+      const sheetId = normalizeString(sheet.sheetId ?? '');
+      return {
+        sheetId,
+        sizeType: normalizeString(sheet.sizeType ?? ''),
+        utilization: numberOrEmpty(sheet.utilization ?? ''),
+        tailSheetUtilization: numberOrEmpty(sheet.tailSheetUtilization ?? 0.15),
+        partSpacing: numberOrEmpty(sheet.partSpacing ?? ''),
+        length: numberOrEmpty(sheet.length ?? ''),
+        width: numberOrEmpty(sheet.width ?? ''),
+        height: numberOrEmpty(sheet.height ?? ''),
+        material: normalizeString(sheet.material ?? ''),
+        marginTop: numberOrEmpty(sheet.marginTop ?? ''),
+        marginBottom: numberOrEmpty(sheet.marginBottom ?? ''),
+        marginLeft: numberOrEmpty(sheet.marginLeft ?? ''),
+        marginRight: numberOrEmpty(sheet.marginRight ?? '')
+      };
+    }
+
+    function normalizeProductionOrderRequest(order) {
+      return {
+        morderNo: normalizeString(order.morderNo ?? ''),
+        materialSpecification: normalizeString(order.materialSpecification ?? ''),
+        planarGraphKey: normalizeString(order.planarGraphKey ?? ''),
+        panelMaterialCode: normalizeString(order.panelMaterialCode ?? ''),
+        quantity: numberOrEmpty(order.quantity),
+        marginX: numberOrEmpty(order.marginX ?? ''),
+        marginY: numberOrEmpty(order.marginY ?? ''),
+        pbToolList: normalizeToolList(collectEntries(order.pbToolList))
+      };
+    }
+
+    function normalizeRequestObject(value) {
+      const request = clone(value) || {};
+      const normalized = {
+        taskId: normalizeString(request.taskId || uniqueTaskId()),
+        triggerType: request.triggerType === '' || request.triggerType == null ? '1' : String(request.triggerType),
+        timeoutSeconds: request.timeoutSeconds === '' || request.timeoutSeconds == null ? '' : Number(request.timeoutSeconds),
+        trimming: normalizeTrimming(request.trimming),
+        trimming_gap: numberOrEmpty(request.trimming_gap, 0),
+        trimming_min_width: numberOrEmpty(request.trimming_min_width, 0),
+        trimming_min_length: numberOrEmpty(request.trimming_min_length, 0),
+        sheets: Array.isArray(request.sheets)
+          ? request.sheets.map(sheet => normalizeSheetRequest(sheet || {}, request))
+          : [],
+        productionOrders: Array.isArray(request.productionOrders)
+          ? request.productionOrders.map(order => normalizeProductionOrderRequest(order || {}))
+          : []
+      };
+
+      normalized.sheets.sort((left, right) =>
+        String(left.sizeType).localeCompare(String(right.sizeType), 'zh-Hans-CN') ||
+        String(left.sheetId).localeCompare(String(right.sheetId), 'zh-Hans-CN')
+      );
+      normalized.productionOrders.sort((left, right) =>
+        String(left.morderNo).localeCompare(String(right.morderNo), 'zh-Hans-CN')
+      );
+      return normalized;
+    }
+
+    function isCompleteRequestForm(request) {
+      if (!request || typeof request !== 'object') return false;
+      if (!Array.isArray(request.sheets) || request.sheets.length === 0) return false;
+      if (!Array.isArray(request.productionOrders) || request.productionOrders.length === 0) return false;
+      const sheetComplete = request.sheets.every(sheet =>
+        String(sheet?.sheetId ?? '').trim() &&
+        String(sheet?.sizeType ?? '').trim() &&
+        sheet?.utilization !== '' && sheet?.utilization != null &&
+        sheet?.partSpacing !== '' && sheet?.partSpacing != null &&
+        sheet?.length !== '' && sheet?.length != null &&
+        sheet?.width !== '' && sheet?.width != null &&
+        sheet?.height !== '' && sheet?.height != null &&
+        String(sheet?.material ?? '').trim()
+      );
+      if (!sheetComplete) return false;
+      return request.productionOrders.every(order =>
+        String(order?.morderNo ?? '').trim() &&
+        String(order?.materialSpecification ?? '').trim() &&
+        String(order?.planarGraphKey ?? '').trim() &&
+        order?.quantity !== '' && order?.quantity != null &&
+        order?.marginX !== '' && order?.marginX != null &&
+        order?.marginY !== '' && order?.marginY != null &&
+        // Debug tool: only require the list to exist. Per-tool field completeness
+        // is validated by the server so incomplete tools can be tested on purpose.
+        Array.isArray(order?.pbToolList)
+      );
+    }
+
+    function stripEmptyFields(obj) {
+      if (Array.isArray(obj)) {
+        return obj.map(stripEmptyFields);
+      }
+      if (obj && typeof obj === 'object') {
+        const cleaned = {};
+        for (const [key, value] of Object.entries(obj)) {
+          if (value === '' || value === undefined) continue;
+          cleaned[key] = stripEmptyFields(value);
+        }
+        return cleaned;
+      }
+      return obj;
+    }
+
+    function currentRequestBody({ clean = false } = {}) {
+      const body = normalizeRequestObject(state.requestForm);
+      return clean ? stripEmptyFields(body) : body;
+    }
+
+    function syncRequestStateForSubmission() {
+      if (state.requestMode === 'json') {
+        const editor = document.getElementById('requestJsonEditor');
+        if (!editor) return currentRequestBody();
+        const parsed = JSON.parse(editor.value);
+        state.requestForm = normalizeRequestObject(parsed);
+        state.jsonError = '';
+        persistRequestState();
+        return state.requestForm;
+      }
+
+      document.querySelectorAll('#requestTab [data-path]').forEach(field => {
+        updateRequestPath(field.dataset.path, field.value, field.type === 'number');
+      });
+      state.jsonError = '';
+      persistRequestState();
+      return state.requestForm;
+    }
+
+    function renderTopbar() {
+      els.baseUrlInput.value = state.config.baseUrl;
+      els.apiKeyInput.value = state.config.apiKey;
+      els.pollIntervalInput.value = state.config.pollIntervalSec;
+      els.requestTimeoutInput.value = state.config.requestTimeoutSec;
+      els.themeSelect.value = state.config.theme;
+    }
+
+    function isRequestTabEditing() {
+      const activeElement = document.activeElement;
+      return state.selectedTab === 'requestTab' &&
+        Boolean(activeElement) &&
+        els.requestTab.contains(activeElement) &&
+        activeElement.matches('input, textarea, select');
+    }
+
+    function renderRequestTabMaybeDeferred({ deferWhileEditing = false } = {}) {
+      if (deferWhileEditing && isRequestTabEditing()) {
+        state.pendingRequestTabRefresh = true;
+        return false;
+      }
+      state.pendingRequestTabRefresh = false;
+      renderRequestTab();
+      return true;
+    }
+
+    function flushPendingRequestTabRender() {
+      if (!state.pendingRequestTabRefresh || isRequestTabEditing()) {
+        return;
+      }
+      renderRequestTabMaybeDeferred();
+    }
+
+    function captureRequestTabFocus() {
+      const activeElement = document.activeElement;
+      if (!activeElement || !els.requestTab.contains(activeElement)) {
+        return null;
+      }
+
+      const descriptor = {
+        id: activeElement.id || '',
+        dataPath: activeElement.dataset?.path || '',
+        tagName: activeElement.tagName,
+        type: activeElement.getAttribute('type') || '',
+      };
+
+      if (typeof activeElement.selectionStart === 'number' && typeof activeElement.selectionEnd === 'number') {
+        descriptor.selectionStart = activeElement.selectionStart;
+        descriptor.selectionEnd = activeElement.selectionEnd;
+      }
+
+      return descriptor;
+    }
+
+    function restoreRequestTabFocus(descriptor) {
+      if (!descriptor) {
+        return;
+      }
+
+      let nextTarget = null;
+      if (descriptor.id) {
+        nextTarget = els.requestTab.querySelector(`#${CSS.escape(descriptor.id)}`);
+      }
+      if (!nextTarget && descriptor.dataPath) {
+        nextTarget = els.requestTab.querySelector(`[data-path="${CSS.escape(descriptor.dataPath)}"]`);
+      }
+      if (!nextTarget) {
+        return;
+      }
+
+      nextTarget.focus({ preventScroll: true });
+      if (typeof descriptor.selectionStart === 'number' && typeof descriptor.selectionEnd === 'number' &&
+          typeof nextTarget.setSelectionRange === 'function' &&
+          descriptor.tagName === nextTarget.tagName && descriptor.type === (nextTarget.getAttribute('type') || '')) {
+        nextTarget.setSelectionRange(descriptor.selectionStart, descriptor.selectionEnd);
+      }
+    }
+
+    function renderRequestTab() {
+      const focusDescriptor = captureRequestTabFocus();
+      const form = currentRequestBody();
+      const requestHistoryRows = state.requestHistory.map((entry, index) => `
+        <tr>
+          <td>${index + 1}</td>
+          <td title="${escapeHtml(entry.sentAt || '')}">${escapeHtml(formatDateTime(entry.sentAt))}</td>
+          <td>
+            <div class="row-actions">
+              <button class="btn sm" type="button" data-action="copy-request-history" data-index="${index}">复制</button>
+            </div>
+          </td>
+        </tr>
+      `).join('');
+      const sheetRows = form.sheets.map((sheet, index) => `
+        <tr>
+          <td><input data-path="sheets.${index}.sheetId" value="${escapeHtml(sheet.sheetId)}" readonly title="自动生成，不可手动编辑" /></td>
+          <td><input data-path="sheets.${index}.sizeType" value="${escapeHtml(sheet.sizeType)}" /></td>
+          <td><input data-path="sheets.${index}.utilization" type="number" step="0.01" value="${escapeHtml(sheet.utilization)}" /></td>
+          <td><input data-path="sheets.${index}.tailSheetUtilization" type="number" step="0.01" value="${escapeHtml(sheet.tailSheetUtilization)}" /></td>
+          <td><input data-path="sheets.${index}.partSpacing" type="number" step="0.1" value="${escapeHtml(sheet.partSpacing)}" /></td>
+          <td><input data-path="sheets.${index}.length" type="number" step="1" value="${escapeHtml(sheet.length)}" /></td>
+          <td><input data-path="sheets.${index}.width" type="number" step="1" value="${escapeHtml(sheet.width)}" /></td>
+          <td><input data-path="sheets.${index}.height" type="number" step="1" value="${escapeHtml(sheet.height)}" /></td>
+          <td><input data-path="sheets.${index}.material" value="${escapeHtml(sheet.material)}" /></td>
+          <td><input data-path="sheets.${index}.marginTop" type="number" step="0.1" value="${escapeHtml(sheet.marginTop)}" /></td>
+          <td><input data-path="sheets.${index}.marginBottom" type="number" step="0.1" value="${escapeHtml(sheet.marginBottom)}" /></td>
+          <td><input data-path="sheets.${index}.marginLeft" type="number" step="0.1" value="${escapeHtml(sheet.marginLeft)}" /></td>
+          <td><input data-path="sheets.${index}.marginRight" type="number" step="0.1" value="${escapeHtml(sheet.marginRight)}" /></td>
+          <td><button class="btn sm danger" type="button" data-action="remove-sheet" data-index="${index}">删除</button></td>
+        </tr>
+      `).join('');
+
+      const orderRows = form.productionOrders.map((order, index) => `
+        <tr>
+          <td><input data-path="productionOrders.${index}.morderNo" value="${escapeHtml(order.morderNo)}" /></td>
+          <td><input data-path="productionOrders.${index}.materialSpecification" value="${escapeHtml(order.materialSpecification)}" /></td>
+          <td><input data-path="productionOrders.${index}.planarGraphKey" value="${escapeHtml(order.planarGraphKey)}" /></td>
+          <td><input data-path="productionOrders.${index}.panelMaterialCode" value="${escapeHtml(order.panelMaterialCode)}" /></td>
+          <td><input data-path="productionOrders.${index}.quantity" type="number" step="1" value="${escapeHtml(order.quantity)}" /></td>
+          <td><input data-path="productionOrders.${index}.marginX" type="number" step="0.1" value="${escapeHtml(order.marginX)}" /></td>
+          <td><input data-path="productionOrders.${index}.marginY" type="number" step="0.1" value="${escapeHtml(order.marginY)}" /></td>
+          <td><input data-path="productionOrders.${index}.pbToolListText" value="${escapeHtml(formatToolListForInput(order.pbToolList))}" /></td>
+          <td><button class="btn sm danger" type="button" data-action="remove-order" data-index="${index}">删除</button></td>
+        </tr>
+      `).join('');
+
+      const modeSection = state.requestMode === 'form'
+        ? `
+          <div class="block">
+            <div class="block-title">
+              <h4>基础参数</h4>
+              <div class="small-note">Task ID、触发类型、超时</div>
+            </div>
+            <div class="field-grid">
+              <div class="field"><label>taskId</label><input data-path="taskId" value="${escapeHtml(form.taskId)}" /></div>
+              <div class="field">
+                <label>triggerType</label>
+                <select data-path="triggerType">
+                  <option value="1" ${form.triggerType === '1' ? 'selected' : ''}>1 - 系统触发</option>
+                  <option value="2" ${form.triggerType === '2' ? 'selected' : ''}>2 - 手动触发</option>
+                </select>
+              </div>
+              <div class="field"><label>timeoutSeconds</label><input data-path="timeoutSeconds" type="number" step="1" value="${escapeHtml(form.timeoutSeconds)}" /></div>
+            </div>
+          </div>
+
+          <div class="block">
+            <div class="block-title">
+              <h4>尾料自适应切割 trimming</h4>
+              <div class="small-note">只作用于尾板；trimming=0 时关闭</div>
+            </div>
+            <div class="field-grid">
+              <div class="field">
+                <label>trimming</label>
+                <select data-path="trimming">
+                  <option value="0" ${form.trimming === '0' ? 'selected' : ''}>0 - 关闭</option>
+                  <option value="1" ${form.trimming === '1' ? 'selected' : ''}>1 - 开启</option>
+                </select>
+              </div>
+              <div class="field"><label>trimming_gap</label><input data-path="trimming_gap" type="number" step="0.1" value="${escapeHtml(form.trimming_gap)}" /></div>
+              <div class="field"><label>trimming_min_width</label><input data-path="trimming_min_width" type="number" step="0.1" value="${escapeHtml(form.trimming_min_width)}" /></div>
+              <div class="field"><label>trimming_min_length</label><input data-path="trimming_min_length" type="number" step="0.1" value="${escapeHtml(form.trimming_min_length)}" /></div>
+            </div>
+          </div>
+
+          <div class="block">
+            <div class="block-title">
+              <h4>板材列表 sheets</h4>
+              <button class="btn sm" type="button" data-action="add-sheet">+ 添加</button>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>sheetId</th><th>sizeType</th><th>utilization</th><th>tailSheetUtilization</th><th>partSpacing</th><th>length</th><th>width</th><th>height</th><th>material</th><th>marginTop</th><th>marginBottom</th><th>marginLeft</th><th>marginRight</th><th></th>
+                  </tr>
+                </thead>
+                <tbody>${sheetRows || '<tr><td colspan="14" class="muted">暂无板材</td></tr>'}</tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="block">
+            <div class="block-title">
+              <h4>生产订单 productionOrders</h4>
+              <button class="btn sm" type="button" data-action="add-order">+ 添加</button>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>morderNo</th><th>materialSpecification</th><th>planarGraphKey</th><th>panelMaterialCode</th><th>quantity</th><th>marginX</th><th>marginY</th><th>pbToolList</th><th></th>
+                  </tr>
+                </thead>
+                <tbody>${orderRows || '<tr><td colspan="9" class="muted">暂无制令</td></tr>'}</tbody>
+              </table>
+            </div>
+          </div>
+        `
+        : `
+          <div class="block">
+            <div class="block-title">
+              <h4>原始 JSON</h4>
+              <div class="row-actions">
+                <button class="btn sm" type="button" data-action="format-json">格式化</button>
+                <button class="btn sm primary" type="button" data-action="apply-json">应用 JSON</button>
+              </div>
+            </div>
+            <div class="field">
+              <label>request body</label>
+              <textarea id="requestJsonEditor" spellcheck="false">${escapeHtml(state.requestJsonText)}</textarea>
+            </div>
+            ${state.jsonError ? `<p class="error-note">${escapeHtml(state.jsonError)}</p>` : '<p class="small-note">JSON 模式可直接粘贴请求体，点击“应用 JSON”后同步到表单。</p>'}
+          </div>
+        `;
+
+      const response = state.response;
+      const statusClass = !response ? 'warn' : response.ok ? 'ok' : 'err';
+      const statusCode = response ? response.status : '—';
+      const statusText = response ? response.statusText || '' : '等待发送请求';
+      const bodyText = response ? response.bodyText : '尚未发起请求。';
+
+      els.requestTab.innerHTML = `
+        <div class="request-split">
+          <div class="request-pane">
+            <div class="pane-head">
+              <div>
+                <h2>请求构造器</h2>
+                <p>支持表单模式 / JSON 模式双向同步。</p>
+              </div>
+              <div class="mode-toggle" role="tablist" aria-label="请求模式">
+                <button type="button" class="${state.requestMode === 'form' ? 'active' : ''}" data-action="switch-mode" data-mode="form">表单模式</button>
+                <button type="button" class="${state.requestMode === 'json' ? 'active' : ''}" data-action="switch-mode" data-mode="json">JSON 模式</button>
+              </div>
+            </div>
+            ${modeSection}
+            <div class="toolbar-row">
+              <button class="btn primary" type="button" data-action="send-nest">POST /nest</button>
+              <button class="btn" type="button" data-action="copy-curl">复制 cURL</button>
+              <button class="btn" type="button" data-action="load-sample">加载示例</button>
+              <button class="btn danger" type="button" data-action="reset-request">清空</button>
+              <span class="small-note">POST /nest 仅发送 JSON 请求体与公开请求头；requestHash 由服务端返回，若响应可识别任务或结果会自动写入监控台。</span>
+            </div>
+          </div>
+          <div class="response-pane">
+            <div class="pane-head">
+              <div>
+                <h2>响应</h2>
+                <p>状态、响应头、响应体与入队 / 幂等命中结果。</p>
+              </div>
+              <div class="response-status ${statusClass}">
+                <span class="code">${escapeHtml(statusCode)}</span>
+                <span>${escapeHtml(statusText)}</span>
+                <span class="meta">${response ? escapeHtml(Math.round(response.durationMs)) + ' ms' : ''}</span>
+              </div>
+            </div>
+            <div class="block">
+              <div class="block-title"><h4>Headers</h4></div>
+              <div class="list">
+                ${(response?.headers ? Object.entries(response.headers).map(([key, value]) => `
+                  <div class="list-row"><span>${escapeHtml(key)}</span><strong>${escapeHtml(value)}</strong></div>
+                `).join('') : '<div class="muted">暂无响应。</div>')}
+              </div>
+            </div>
+            <div class="block">
+              <div class="block-title">
+                <h4>Body</h4>
+                <div class="row-actions">
+                  <button class="btn sm" type="button" data-action="copy-response">复制</button>
+                </div>
+              </div>
+              <div class="json-block" style="height:500px;overflow:auto;">${escapeHtml(bodyText)}</div>
+            </div>
+            <div class="block">
+              <div class="block-title">
+                <h4>请求记录</h4>
+                <div class="row-actions">
+                  <span class="pill">共 ${state.requestHistory.length} 条</span>
+                  <button class="btn sm danger" type="button" data-action="clear-request-history" ${state.requestHistory.length ? '' : 'disabled'}>一键清空</button>
+                </div>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>序号</th><th>发送时间</th><th>操作</th>
+                    </tr>
+                  </thead>
+                  <tbody>${requestHistoryRows || '<tr><td colspan="3" class="muted">暂无请求记录</td></tr>'}</tbody>
+                </table>
+              </div>
+              <p class="small-note">仅保留本页会话内的发送时间与请求复制入口。</p>
+            </div>
+          </div>
+        </div>
+      `;
+      restoreRequestTabFocus(focusDescriptor);
+    }
+
+    function renderMonitorTab() {
+      const rows = state.tasks.map(task => `
+        <tr>
+          <td><button class="btn sm ghost" type="button" data-action="pick-task" data-task-id="${escapeHtml(task.taskId)}">${escapeHtml(task.taskId)}</button></td>
+          <td title="${escapeHtml(task.requestHash || '')}">${escapeHtml((task.requestHash || '—').slice(0, 12) || '—')}</td>
+          <td><span class="badge ${statusClass(task.taskStatus)}">${escapeHtml(statusLabel(task.taskStatus) || '—')}</span></td>
+          <td>${escapeHtml(task.queuePosition ?? '—')}</td>
+          <td>${escapeHtml(task.submittedAt || '—')}</td>
+          <td>${escapeHtml(task.finishedAt || '—')}</td>
+          <td>
+            <div class="row-actions">
+              <button class="btn sm" type="button" data-action="refresh-task" data-task-id="${escapeHtml(task.taskId)}">刷新</button>
+              <button class="btn sm danger" type="button" data-action="cancel-task" data-task-id="${escapeHtml(task.taskId)}">取消</button>
+              <button class="btn sm primary" type="button" data-action="show-result" data-task-id="${escapeHtml(task.taskId)}" ${task.result ? '' : 'disabled'}>查看结果</button>
+            </div>
+          </td>
+        </tr>
+      `).join('');
+
+      const current = state.tasks.find(t => t.taskId === state.selectedTaskId) || state.tasks[0] || null;
+      const result = current?.result || null;
+      const resultText = current?.lastResponse?.bodyText || (current ? prettyJson(current) : '暂无任务。');
+
+      els.monitorTab.innerHTML = `
+        <div class="monitor-layout">
+          <div class="query-bar">
+            <label for="taskIdQuery">Task ID</label>
+            <input id="taskIdQuery" value="${escapeHtml(state.selectedTaskId || current?.taskId || '')}" placeholder="输入 taskId" />
+            <button class="btn primary sm" type="button" data-action="query-task">查询</button>
+            <button class="btn danger sm" type="button" data-action="cancel-selected">取消该任务</button>
+            <button class="btn sm" type="button" data-action="toggle-polling">${state.pollingEnabled ? '暂停轮询' : '恢复轮询'}</button>
+            <span class="pill">${state.pollingEnabled ? '轮询中' : '轮询已暂停'}</span>
+            <span class="spacer"></span>
+            <button class="btn sm" type="button" data-action="clear-tasks">清空任务</button>
+          </div>
+
+          <div class="card">
+            <div class="section-head">
+              <div>
+                <h3>任务列表</h3>
+                <p>保存本次会话内的任务记录，支持手动查询、取消和轮询。</p>
+              </div>
+              <div class="row-actions">
+                <span class="pill">共 ${state.tasks.length} 条</span>
+                <span class="pill">轮询上限 20</span>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Task ID</th><th>requestHash</th><th>状态</th><th>队列位置</th><th>提交时间</th><th>完成时间</th><th>操作</th>
+                  </tr>
+                </thead>
+                <tbody>${rows || '<tr><td colspan="7" class="muted">暂无任务</td></tr>'}</tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="monitor-grid">
+            <div class="card">
+              <div class="section-head">
+                <div>
+                  <h3>当前任务详情</h3>
+                  <p>${current ? escapeHtml(current.taskId) : '未选择任务'}</p>
+                </div>
+                <span class="badge ${statusClass(current?.taskStatus)}">${escapeHtml(statusLabel(current?.taskStatus) || '—')}</span>
+              </div>
+              <div class="list">
+                ${current ? `
+                  <div class="list-row"><span>taskId</span><strong>${escapeHtml(current.taskId)}</strong></div>
+                  <div class="list-row"><span>requestHash</span><strong style="font-family:ui-monospace,Consolas,monospace">${escapeHtml(current.requestHash || '—')}</strong></div>
+                  <div class="list-row"><span>submittedAt</span><strong>${escapeHtml(current.submittedAt || '—')}</strong></div>
+                  <div class="list-row"><span>startedAt</span><strong>${escapeHtml(current.startedAt || '—')}</strong></div>
+                  <div class="list-row"><span>finishedAt</span><strong>${escapeHtml(current.finishedAt || '—')}</strong></div>
+                  <div class="list-row"><span>failureSummary</span><strong>${escapeHtml(current.failureSummary || '—')}</strong></div>
+                ` : '<div class="muted">暂无详情。</div>'}
+              </div>
+              <div class="toolbar-row">
+                <button class="btn sm" type="button" data-action="refresh-task" data-task-id="${escapeHtml(current?.taskId || '')}">刷新</button>
+                <button class="btn sm danger" type="button" data-action="cancel-task" data-task-id="${escapeHtml(current?.taskId || '')}">取消</button>
+                <button class="btn sm primary" type="button" data-action="show-result" data-task-id="${escapeHtml(current?.taskId || '')}" ${current?.result ? '' : 'disabled'}>查看结果</button>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="section-head">
+                <div>
+                  <h3>最新响应</h3>
+                  <p>GET /tasks/{taskId} 或 POST /tasks/{taskId}/cancel 的原始响应。</p>
+                </div>
+              </div>
+              <div class="json-block">${escapeHtml(resultText)}</div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderResultTab() {
+      if (state.selectedTab !== 'resultTab') {
+        return;
+      }
+
+      const result = state.currentResult?.result || state.currentResult;
+      const resultStatus = currentResultStatus();
+      const validation = validateResult(result);
+      const validationTotal = validation.items.length;
+      const validationLastCode = validation.items[validation.items.length - 1]?.code || 'V-00';
+      const summary = buildResultSummary(result);
+      const morders = {
+        success: Array.isArray(result?.successfulMorders) ? result.successfulMorders : [],
+        failed: Array.isArray(result?.failedMorders) ? result.failedMorders : []
+      };
+      const editorPayload = looksLikeBusinessResult(result) ? buildResultEditorPayload() : null;
+      const renderKey = JSON.stringify({
+        taskId: state.currentResult?.taskId || '',
+        taskStatus: resultStatus || '',
+        currentSheetIndex: state.currentSheetIndex || 0,
+        canvasZoom: state.canvasZoom || 1,
+        result: result || null
+      });
+
+      if (state.resultTabRenderKey === renderKey) {
+        return;
+      }
+
+      els.resultTab.innerHTML = `
+        <div class="result-layout">
+          <div class="result-left">
+            <div class="card">
+              <div class="section-head">
+                <div>
+                  <h3>结果摘要</h3>
+                  <p>${escapeHtml(state.currentResult?.taskId || '未加载结果')}</p>
+                </div>
+                <span class="badge ${statusClass(resultStatus)}">${escapeHtml(statusLabel(resultStatus) || '—')}</span>
+              </div>
+              <div class="summary-grid">
+                ${summary.map(item => `
+                  <div class="metric">
+                    <div class="label">${escapeHtml(item.label)}</div>
+                    <div class="value" style="color:${escapeHtml(item.color || 'inherit')}">${escapeHtml(item.value)}</div>
+                    <div class="desc">${escapeHtml(item.desc || '')}</div>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="section-head"><div><h3>制令标签</h3><p>成功 / 失败制令</p></div></div>
+              <div class="tag-list">
+                ${morders.success.map(text => `<span class="tag" style="border-color:rgba(116,226,155,.2);color:#9cf5bb">${escapeHtml(text)}</span>`).join('') || '<span class="muted">暂无成功制令</span>'}
+                ${morders.failed.map(text => `<span class="tag" style="border-color:rgba(255,127,141,.2);color:#ffb8c2">${escapeHtml(text)}</span>`).join('') || ''}
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="section-head"><div><h3>失败池 / 未排零件</h3><p>unplacedParts 列表</p></div></div>
+              <div class="list">
+                ${(Array.isArray(result?.unplacedParts) ? result.unplacedParts : []).map(item => `
+                  <div class="list-row">
+                    <div>
+                      <strong>${escapeHtml(resolvePartMorderNo(item) || '—')}</strong><br />
+                      <small>${escapeHtml(item.materialSpecification || '')} · contourId: ${escapeHtml(resolvePartContourId(item) || '—')} · x${escapeHtml(item.quantity ?? 0)}</small>
+                    </div>
+                    <small>${escapeHtml(formatFailureReason(item.failureReason || item.failureReasonText || item.failureReasonMessage || '—'))}</small>
+                  </div>
+                `).join('') || '<div class="muted">暂无失败池数据。</div>'}
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="section-head">
+                <div>
+                  <h3>自动校验</h3>
+                  <p>V-01 ~ ${escapeHtml(validationLastCode)} 结果</p>
+                </div>
+                <span class="pill">${validation.passCount}/${validationTotal} 通过 · ${validation.failCount} 失败</span>
+              </div>
+              <div class="validator-grid">
+                ${validation.items.map(item => `
+                  <div class="validator-item">
+                    <div class="validator-icon ${item.status}">${item.status === 'pass' ? '✓' : item.status === 'fail' ? '×' : '—'}</div>
+                    <div>
+                      <strong>${escapeHtml(item.code)} ${escapeHtml(item.label)}</strong><br />
+                      <span class="muted">${escapeHtml(item.detail)}</span>
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          </div>
+
+          <div class="result-right">
+            <div class="card editor-card">
+              <div class="section-head">
+                <div>
+                  <h3>结果编辑器</h3>
+                  <p>当前结果会自动注入编辑器，右侧直接显示可编辑视图。</p>
+                </div>
+                <div class="row-actions">
+                  <button class="btn sm primary" type="button" data-action="open-result-editor" ${looksLikeBusinessResult(result) ? '' : 'disabled'}>独立窗口打开</button>
+                </div>
+              </div>
+
+              <div class="editor-stage">
+                <iframe id="resultEditorFrame" class="result-editor-frame" title="结果编辑器"></iframe>
+              </div>
+
+              <p class="small-note">编辑器优先在当前页内生成并加载，避免手动打开文件时再依赖额外 file:/// 页面。</p>
+            </div>
+
+            <div class="card">
+              <div class="section-head">
+                <div>
+                  <h3>结果 JSON</h3>
+                  <p>可直接粘贴业务终态 JSON 后加载。</p>
+                </div>
+                <div class="row-actions">
+                  <button class="btn sm" type="button" data-action="load-result-json">加载 JSON</button>
+                  <button class="btn sm" type="button" data-action="load-sample-result">加载实时结果</button>
+                </div>
+              </div>
+              <textarea id="resultJsonInput" spellcheck="false" class="field-textarea" style="min-height: 160px; width:100%; padding: 10px; border-radius: var(--r-sm); border: 1px solid var(--border); background: color-mix(in srgb, var(--bg-2) 90%, transparent 10%);">${escapeHtml(state.currentResult ? prettyJson(state.currentResult.result || state.currentResult) : '')}</textarea>
+              <p class="small-note">支持从任务查询响应中提取 result 字段，或直接加载业务终态 JSON。</p>
+            </div>
+          </div>
+        </div>
+      `;
+
+      syncEmbeddedResultEditor(editorPayload);
+      state.resultTabRenderKey = renderKey;
+    }
+
+    function renderTestsTab() {
+      const groups = [
+        { title: 'A — 提交与状态流转', list: TEST_CASES.slice(0, 4) },
+        { title: 'B — 取消与过渡态', list: TEST_CASES.slice(4, 7) },
+        { title: 'C — 结果结构与引用', list: TEST_CASES.slice(7, 11) },
+        { title: 'D — 约束与边界', list: TEST_CASES.slice(11, 16) },
+        { title: 'E — 性能 / 并发 / 认证', list: TEST_CASES.slice(16) }
+      ];
+
+      els.testsTab.innerHTML = `
+        <div class="tests-layout">
+          <div class="test-groups">
+            ${groups.map(group => `
+              <div>
+                <h3 class="test-group-title">${escapeHtml(group.title)}</h3>
+                <div class="test-cards">
+                  ${group.list.map(tc => `
+                    <div class="test-card ${tc.ac === 'AC-18' ? 'fail' : 'pass'}" data-ac="${escapeHtml(tc.ac)}">
+                      <div class="test-card-header">
+                        <div class="test-title">${escapeHtml(tc.title)}</div>
+                        <div class="pill">${escapeHtml(tc.ac)}</div>
+                      </div>
+                      <div class="test-desc">${escapeHtml(tc.description)}</div>
+                      <div class="test-footer">
+                        <span class="test-status pending">待运行</span>
+                        <div class="row-actions">
+                          <button class="btn sm" type="button" data-action="load-testcase" data-ac="${escapeHtml(tc.ac)}">加载</button>
+                          <button class="btn sm primary" type="button" data-action="run-testcase" data-ac="${escapeHtml(tc.ac)}">运行</button>
+                        </div>
+                      </div>
+                    </div>
+                  `).join('')}
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderLogs() {
+      els.logCount.textContent = `${state.logs.length} 条`;
+      updatePollStatus();
+      els.logBody.classList.toggle('collapsed', state.logCollapsed);
+      document.getElementById('toggleLogBtn').textContent = state.logCollapsed ? '展开' : '收起';
+      els.logBody.innerHTML = state.logs.map(entry => `
+        <div class="log-entry">
+          <span class="log-ts">${escapeHtml(entry.ts || '')}</span>
+          <span class="log-method ${escapeHtml((entry.method || 'get').toLowerCase())}">${escapeHtml(entry.method || 'GET')}</span>
+          <span class="log-url">${escapeHtml(entry.url || '')}</span>
+          <span class="log-result ${entry.ok ? 'ok' : 'err'}">${escapeHtml(entry.statusLabel || entry.status || '')}${entry.durationMs != null ? ` · ${Math.round(entry.durationMs)} ms` : ''}</span>
+        </div>
+      `).join('') || '<div class="muted">暂无日志。</div>';
+      saveState();
+    }
+
+    function statusClass(status) {
+      switch (String(status || '').toUpperCase()) {
+        case 'QUEUED': return 'queued';
+        case 'RUNNING': return 'running';
+        case 'CANCELLING': return 'cancelling';
+        case 'SUCCESS': return 'success';
+        case 'FAILED': return 'failed';
+        case 'CANCELLED': return 'cancelled';
+        case 'SUPERSEDED': return 'superseded';
+        default: return 'queued';
+      }
+    }
+
+    function isTerminal(status) {
+      return ['SUCCESS', 'FAILED', 'CANCELLED', 'SUPERSEDED'].includes(String(status || '').toUpperCase());
+    }
+
+    function normalizeTaskStatus(value) {
+      return normalizeString(value).trim().toUpperCase();
+    }
+
+    function resolvePartMorderNo(part) {
+      return normalizeString(part?.morderNo ?? '');
+    }
+
+    function resolvePartSortNumber(part) {
+      const value = part?.sortNumber ?? part?.sortnumber;
+      return value == null || value === '' ? '' : Number(value);
+    }
+
+    function resolvePartProcessingSequence(part) {
+      const value = part?.processingSequence ?? part?.processing_sequence;
+      return value == null || value === '' ? '' : Number(value);
+    }
+
+    function resolvePartContourId(part) {
+      return normalizeString(part?.contourId ?? part?.contour_id ?? '');
+    }
+
+    function resolveSheetUtilization(sheet) {
+      const value = sheet?.utilization;
+      return value == null || value === '' ? '' : Number(value);
+    }
+
+    function resolveSheetPackageUtilization(sheet) {
+      const value = sheet?.packageUtilizationRate;
+      return value == null || value === '' ? '' : Number(value);
+    }
+
+    function resolveTrimmingApplied(result) {
+      const sources = [
+        result,
+        state.currentResult?.result,
+        state.currentResult,
+        state.response?.bodyJson?.result,
+        state.response?.bodyJson
+      ];
+      for (const source of sources) {
+        if (!source || typeof source !== 'object') continue;
+        const raw = source.trimmingApplied ?? source.trimming_applied;
+        if (raw == null || raw === '') continue;
+        if (typeof raw === 'boolean') return raw ? 1 : 0;
+        const num = Number(raw);
+        if (Number.isFinite(num)) return num ? 1 : 0;
+      }
+      return null;
+    }
+
+    function inferBusinessResultStatus(result) {
+      if (!result || typeof result !== 'object') return '';
+      const explicit = normalizeTaskStatus(result.taskStatus ?? result.status);
+      if (explicit) return explicit;
+      if (Array.isArray(result.failedMorders) && result.failedMorders.length > 0) return 'FAILED';
+      if (Array.isArray(result.unplacedParts) && result.unplacedParts.length > 0) return 'FAILED';
+      return looksLikeBusinessResult(result) ? 'SUCCESS' : '';
+    }
+
+    function currentResultStatus() {
+      const explicit = normalizeTaskStatus(
+        state.currentResult?.taskStatus ||
+        state.currentResult?.status ||
+        state.currentResult?.result?.taskStatus ||
+        state.currentResult?.result?.status ||
+        state.response?.bodyJson?.taskStatus ||
+        state.response?.bodyJson?.status
+      );
+      if (explicit) return explicit;
+      return inferBusinessResultStatus(state.currentResult?.result || state.currentResult || state.response?.bodyJson);
+    }
+
+    function statusLabel(status) {
+      switch (String(status || '').toUpperCase()) {
+        case 'SUPERSEDED': return '已被新任务覆盖';
+        default: return String(status || '');
+      }
+    }
+
+    function normalizeTaskEnvelope(payload, fallbackTaskId = '') {
+      const isDirectBusinessResult = looksLikeBusinessResult(payload);
+      const result = payload && typeof payload.result === 'object' && payload.result !== null
+        ? payload.result
+        : (isDirectBusinessResult ? payload : null);
+      const inferredStatus = inferBusinessResultStatus(result || payload);
+      return {
+        taskId: String(payload?.taskId || result?.taskId || fallbackTaskId || ''),
+        requestHash: String(payload?.requestHash || payload?.request_hash || ''),
+        taskStatus: normalizeTaskStatus(payload?.taskStatus || payload?.status || result?.taskStatus || result?.status || inferredStatus),
+        queuePosition: payload?.queuePosition ?? payload?.queue_position ?? null,
+        submittedAt: payload?.submittedAt || payload?.submitted_at || null,
+        startedAt: payload?.startedAt || payload?.started_at || null,
+        finishedAt: payload?.finishedAt || payload?.finished_at || null,
+        failureSummary: payload?.failureSummary || payload?.failure_summary || result?.failureSummary || result?.failure_summary || null,
+        result,
+      };
+    }
+
+    function looksLikeBusinessResult(value) {
+      if (!value || typeof value !== 'object') return false;
+      return Array.isArray(value.contours) || Array.isArray(value.unplacedParts) ||
+        Array.isArray(value.successfulMorders) || Array.isArray(value.failedMorders) ||
+        typeof value.utilization === 'number' || typeof value.packageUtilizationRate === 'number' ||
+        Array.isArray(value.sheets) && (typeof value.utilization === 'number' || typeof value.packageUtilizationRate === 'number');
+    }
+
+    const RESULT_EDITOR_ASSET_VERSION = '20260526-2';
+
+    function serializeJsonForInlineScript(value) {
+      return JSON.stringify(value ?? null)
+        .replace(/</g, '\\u003c')
+        .replace(/\u2028/g, '\\u2028')
+        .replace(/\u2029/g, '\\u2029');
+    }
+
+    function buildResultEditorUrl() {
+      const isPackagedTool = window.location.pathname.includes('/tool/integrate_test_tool/');
+      const relativePath = isPackagedTool
+        ? `./result_editor/index.html?v=${RESULT_EDITOR_ASSET_VERSION}`
+        : `../../src/result_editor/index.html?v=${RESULT_EDITOR_ASSET_VERSION}`;
+      return new URL(relativePath, window.location.href).toString();
+    }
+
+    function buildResultEditorSheetTemplates(requestSnapshot, result) {
+      const requestSheets = Array.isArray(requestSnapshot?.sheets) ? requestSnapshot.sheets : [];
+      if (requestSheets.length > 0) {
+        const fallbackPartGap = Number(requestSnapshot?.partSpacing);
+        return requestSheets.map((sheet) => ({
+          sheetId: normalizeString(sheet?.sheetId ?? ''),
+          sheetNo: normalizeString(sheet?.sheetNo ?? ''),
+          type: String(sheet?.sizeType ?? '').trim(),
+          sizeType: String(sheet?.sizeType ?? '').trim(),
+          length: Number.isFinite(Number(sheet?.length)) ? Number(sheet.length) : 0,
+          width: Number.isFinite(Number(sheet?.length)) ? Number(sheet.length) : 0,
+          height: Number.isFinite(Number(sheet?.width)) ? Number(sheet.width) : 0,
+          thickness: Number.isFinite(Number(sheet?.height)) ? Number(sheet.height) : 0,
+          materialCode: normalizeString(sheet?.material ?? ''),
+          material: normalizeString(sheet?.material ?? ''),
+          utilization: resolveSheetUtilization(sheet) === '' ? 0 : resolveSheetUtilization(sheet),
+          packageUtilizationRate: resolveSheetPackageUtilization(sheet) === '' ? 0 : resolveSheetPackageUtilization(sheet),
+          partSpacing: Number.isFinite(fallbackPartGap) ? fallbackPartGap : 0,
+          marginTop: Number.isFinite(Number(sheet?.marginTop)) ? Number(sheet.marginTop) : 0,
+          marginBottom: Number.isFinite(Number(sheet?.marginBottom)) ? Number(sheet.marginBottom) : 0,
+          marginLeft: Number.isFinite(Number(sheet?.marginLeft)) ? Number(sheet.marginLeft) : 0,
+          marginRight: Number.isFinite(Number(sheet?.marginRight)) ? Number(sheet.marginRight) : 0,
+          partCount: Number.isFinite(Number(sheet?.partCount)) ? Number(sheet.partCount) : 0,
+          pbTotalToolList: Array.isArray(sheet?.pbTotalToolList) ? sheet.pbTotalToolList : [],
+          orderResults: Array.isArray(sheet?.orderResults) ? sheet.orderResults : [],
+          parts: Array.isArray(sheet?.parts) ? sheet.parts : [],
+        }));
+      }
+      return Array.isArray(result?.sheetTemplates) ? result.sheetTemplates : [];
+    }
+
+    function buildResultEditorPayload() {
+      const currentResult = state.currentResult?.result || state.currentResult;
+      if (!looksLikeBusinessResult(currentResult)) {
+        throw new Error('当前没有可发送到结果编辑器的终态结果');
+      }
+
+      const taskId = state.currentResult?.taskId || currentResult.taskId || state.selectedTaskId || state.requestForm.taskId;
+      const taskRecord = state.tasks.find(task => task.taskId === taskId) || null;
+      const requestHash = taskRecord?.requestHash || state.currentResult?.requestHash || state.response?.bodyJson?.requestHash || currentResult.sourceRequestHash || null;
+      const requestSnapshot = state.currentResult?.requestSnapshot || taskRecord?.requestSnapshot || (state.requestForm?.taskId === taskId ? state.requestForm : null);
+
+      return {
+        taskId,
+        taskStatus: currentResultStatus() || 'SUCCESS',
+        requestHash,
+        sourceRequestHash: requestHash,
+        sheetTemplates: buildResultEditorSheetTemplates(requestSnapshot, currentResult),
+        result: currentResult,
+      };
+    }
+
+    function sendResultEditorPayload(targetWindow = null) {
+      const bridge = state.resultEditorBridge;
+      if (!bridge?.payload) {
+        return false;
+      }
+      const targets = targetWindow
+        ? [targetWindow]
+        : [bridge.embeddedWindow, bridge.popupWindow].filter(windowRef => windowRef && !windowRef.closed);
+      let sent = false;
+      targets.forEach((windowRef) => {
+        try {
+          windowRef.postMessage({ type: 'result-editor:load', payload: bridge.payload }, '*');
+          sent = true;
+        } catch {
+          /* ignore bridge failures */
+        }
+      });
+      return sent;
+    }
+
+    function loadResultEditorDocument(targetWindow, payload = null) {
+      if (!targetWindow?.document) {
+        throw new Error('结果编辑器窗口不可用');
+      }
+      state.resultEditorBridge.payload = payload;
+      targetWindow.location.href = buildResultEditorUrl();
+    }
+
+    function syncEmbeddedResultEditor(payload = null) {
+      const frame = document.getElementById('resultEditorFrame');
+      if (!frame) {
+        state.resultEditorBridge.embeddedWindow = null;
+        state.resultEditorBridge.payload = payload;
+        return false;
+      }
+      state.resultEditorBridge.payload = payload;
+      frame.onload = () => {
+        state.resultEditorBridge.embeddedWindow = frame.contentWindow || null;
+        if (state.resultEditorBridge.payload) {
+          sendResultEditorPayload(state.resultEditorBridge.embeddedWindow);
+        }
+      };
+      frame.src = buildResultEditorUrl();
+      return true;
+    }
+
+    function openResultEditor() {
+      const payload = buildResultEditorPayload();
+      const popupUrl = buildResultEditorUrl();
+      const editorWindow = window.open(popupUrl, 'result-editor');
+      if (!editorWindow) {
+        throw new Error('无法打开结果编辑器窗口');
+      }
+      state.resultEditorBridge.popupWindow = editorWindow;
+      state.resultEditorBridge.popupUrl = popupUrl;
+      state.resultEditorBridge.payload = payload;
+      editorWindow.focus?.();
+      return editorWindow;
+    }
+
+    function handleResultEditorBridgeMessage(event) {
+      const data = event.data;
+      if (!data || typeof data !== 'object') {
+        return;
+      }
+
+      if (data.type === 'result-editor:ready') {
+        if (state.resultEditorBridge.embeddedWindow && event.source === state.resultEditorBridge.embeddedWindow) {
+          sendResultEditorPayload(state.resultEditorBridge.embeddedWindow);
+        }
+        if (state.resultEditorBridge.popupWindow && event.source === state.resultEditorBridge.popupWindow) {
+          sendResultEditorPayload(state.resultEditorBridge.popupWindow);
+        }
+        return;
+      }
+
+      if (data.type === 'result-editor:loaded') {
+        addLog({ method: 'POST', url: '/result-editor/load', ok: true, status: 'OK', statusLabel: `结果已打开到编辑器${data.taskId ? ` · ${data.taskId}` : ''}`, durationMs: 0 });
+      }
+    }
+
+    window.addEventListener('message', handleResultEditorBridgeMessage);
+
+    function formatRate(value) {
+      if (value == null || value === '') return '—';
+      const num = Number(value);
+      if (Number.isNaN(num)) return '—';
+      const percent = num * 100;
+      if (percent > 0 && percent < 0.01) return `${percent.toFixed(4)}%`;
+      if (percent > 0 && percent < 0.1) return `${percent.toFixed(3)}%`;
+      if (percent > 0 && percent < 1) return `${percent.toFixed(2)}%`;
+      return `${percent.toFixed(1)}%`;
+    }
+
+    function formatFailureReason(reason) {
+      if (!reason) return '—';
+      if (typeof reason === 'string') return reason;
+      const id = reason.errorId || reason.code || '';
+      const msg = reason.message || reason.reason || '';
+      return [id, msg].filter(Boolean).join(' · ') || '—';
+    }
+
+    function buildResultSummary(result) {
+      const sheets = Array.isArray(result?.sheets) ? result.sheets : [];
+      const unplaced = Array.isArray(result?.unplacedParts) ? result.unplacedParts : [];
+      const placedPartCount = Number(result?.placedPartCount ?? sheets.reduce((sum, s) => sum + (Array.isArray(s.parts) ? s.parts.length : 0), 0));
+      const unplacedCount = Number(result?.unplacedPartCount ?? unplaced.reduce((sum, p) => sum + Number(p.quantity || 0), 0));
+      const resultStatus = currentResultStatus();
+      const firstSheet = sheets[0] || {};
+      const sheetUtilization = resolveSheetUtilization(firstSheet);
+      const utilization = sheetUtilization === '' ? (result?.utilization ?? '') : sheetUtilization;
+      const sheetPackageUtilizationRate = resolveSheetPackageUtilization(firstSheet);
+      const packageUtilizationRate = sheetPackageUtilizationRate === '' ? (result?.packageUtilizationRate ?? '') : sheetPackageUtilizationRate;
+      const trimmingApplied = resolveTrimmingApplied(result);
+      return [
+        { label: '任务 ID', value: result?.taskId || '—', desc: 'result.taskId' },
+        { label: '状态', value: resultStatus || '—', desc: 'taskStatus', color: colorForStatus(resultStatus) },
+        { label: '尾料裁切', value: trimmingApplied == null ? '—' : `${trimmingApplied}（${trimmingApplied === 1 ? '已裁切' : '未裁切'}）`, desc: 'trimmingApplied', color: trimmingApplied === 1 ? 'var(--success)' : 'inherit' },
+        { label: '板内利用率', value: formatRate(utilization), desc: 'utilization' },
+        { label: '包材利用率', value: formatRate(packageUtilizationRate), desc: 'packageUtilizationRate' },
+        { label: '板材数量', value: String(sheets.length), desc: 'sheets.length' },
+        { label: '已排 / 未排', value: `${placedPartCount} / ${unplacedCount}`, desc: 'placedPartCount / unplacedPartCount' }
+      ];
+    }
+
+    function colorForStatus(status) {
+      switch (String(status || '').toUpperCase()) {
+        case 'SUCCESS': return 'var(--success)';
+        case 'FAILED': return 'var(--danger)';
+        case 'CANCELLED': return '#d2c39a';
+        case 'SUPERSEDED': return '#8f9aa8';
+        case 'RUNNING': return 'var(--primary-2)';
+        default: return 'inherit';
+      }
+    }
+
+    function sampleResult() {
+      return {
+        taskId: state.requestForm.taskId,
+        taskStatus: 'SUCCESS',
+        trimmingApplied: 0,
+        nestingDuration: 97,
+        totalPartsInput: 24,
+        placedPartCount: 22,
+        unplacedPartCount: 2,
+        successfulMorders: ['MO-240601-001', 'MO-240601-002'],
+        failedMorders: ['MO-240601-003'],
+        failureDetails: { 'MO-240601-003': { errorId: 'NO_VALID_PLACEMENT', message: '没有满足约束的可放置方案' } },
+        contours: [
+          {
+            contourId: 'contour_001',
+            morderNo: 'MO-240601-001',
+            materialSpecification: '24031101X38-260129',
+            boundingBox: { width: 120, height: 80 },
+            geometry: {
+              v: 1,
+              q: 3,
+              qa: 3,
+              r: [
+                [0, [
+                  ['P', 1, [0, 0, 120000, 0, 120000, 80000, 0, 80000]]
+                ]]
+              ]
+            }
+          },
+          {
+            contourId: 'contour_002',
+            morderNo: 'MO-240601-002',
+            materialSpecification: '24031101X38-260129',
+            boundingBox: { width: 100, height: 65 },
+            geometry: {
+              v: 1,
+              q: 3,
+              qa: 3,
+              r: [
+                [0, [
+                  ['P', 1, [0, 0, 100000, 0, 100000, 65000, 0, 65000]]
+                ]],
+                [1, [
+                  ['P', 1, [20000, 18000, 48000, 18000, 48000, 40000, 20000, 40000]]
+                ]]
+              ]
+            }
+          }
+        ],
+        unplacedParts: [
+          { morderNo: 'MO-240601-003', materialSpecification: '24031101X38-260129', contourId: 'contour_003', quantity: 2, failureReason: { errorId: 'SIZE_LIMIT', message: '板材尺寸不足' }, marginX: 2, marginY: 2, pbToolList: [] }
+        ],
+        sheets: [
+          {
+            sheetId: 'ff1a0723c0dfffcd15d4b543417a7944',
+            sizeType: 'S1',
+            sheetNo: 'PB260601xxxxx1',
+            materialCode: 'Q235',
+            length: 2440,
+            width: 1220,
+            height: 18,
+            utilization: 0.913,
+            packageUtilizationRate: 0.881,
+            partCount: 2,
+            pbTotalToolList: ['CNC-01:T01', 'CNC-02:T15'],
+            parts: [
+              { morderNo: 'MO-240601-001', sortNumber: 1, processingSequence: 1, area: 9600, contourId: 'contour_001', front: { x: 100, y: 120, rotation: 0 }, back: { x: 100, y: 120, rotation: 0 }, boundingBox: { width: 120, height: 80 }, materialSpecification: '24031101X38-260129' },
+              { morderNo: 'MO-240601-002', sortNumber: 1, processingSequence: 2, area: 6500, contourId: 'contour_002', front: { x: 260, y: 125, rotation: 90 }, back: { x: 260, y: 125, rotation: 270 }, boundingBox: { width: 100, height: 65 }, materialSpecification: '24031101X38-260129' }
+            ]
+          },
+          {
+            sheetId: 'ff1a0723c0dfffcd15d4b543417a7945',
+            sheetNo: 'PB260601xxxxx2',
+            sizeType: 'S2',
+            materialCode: 'Q235',
+            length: 2000,
+            width: 1000,
+            height: 18,
+            utilization: 0.865,
+            packageUtilizationRate: 0.842,
+            partCount: 1,
+            pbTotalToolList: ['CNC-01:T01', 'CNC-01:T15'],
+            parts: [
+              { morderNo: 'MO-240601-001', sortNumber: 2, processingSequence: 3, area: 9600, contourId: 'contour_001', front: { x: 80, y: 80, rotation: 180 }, back: { x: 80, y: 80, rotation: 180 }, boundingBox: { width: 120, height: 80 }, materialSpecification: '24031101X38-260129' }
+            ]
+          }
+        ]
+      };
+    }
+
+    function validateResult(result) {
+      const items = [];
+      if (!result) {
+        for (let i = 1; i <= 12; i++) items.push({ code: `V-${String(i).padStart(2, '0')}`, label: `校验项 ${i}`, status: 'skip', detail: '未加载结果' });
+        return { items, passCount: 0, failCount: 0 };
+      }
+
+      const sheets = Array.isArray(result.sheets) ? result.sheets : [];
+      const contours = Array.isArray(result.contours) ? result.contours : [];
+      const contourMap = new Map(contours.map(c => [resolvePartContourId(c), c]).filter(([key]) => Boolean(key)));
+      const allParts = sheets.flatMap(sheet => Array.isArray(sheet.parts) ? sheet.parts : []);
+      const unplaced = Array.isArray(result.unplacedParts) ? result.unplacedParts : [];
+      const failureDetails = result.failureDetails && typeof result.failureDetails === 'object' ? result.failureDetails : {};
+      const successful = Array.isArray(result.successfulMorders) ? result.successfulMorders.map(String) : [];
+      const failed = Array.isArray(result.failedMorders) ? result.failedMorders.map(String) : [];
+
+      const trimmingAppliedValue = resolveTrimmingApplied(result);
+      const checks = [
+        {
+          code: 'V-01', label: 'unplacedPartCount 一致性',
+          ok: Number(result.unplacedPartCount ?? 0) === unplaced.reduce((s, p) => s + Number(p.quantity || 0), 0),
+          detail: 'result.unplacedPartCount === Σ(unplacedParts.quantity)'
+        },
+        {
+          code: 'V-02', label: 'failedMorders 与 failureDetails 一致',
+          ok: JSON.stringify([...new Set(failed)].sort()) === JSON.stringify(Object.keys(failureDetails).sort()),
+          detail: 'failedMorders 键集合一致'
+        },
+        {
+          code: 'V-03', label: '失败制令不在 sheets.parts',
+          ok: failed.every(morder => !allParts.some(part => resolvePartMorderNo(part) === morder)),
+          detail: '失败制令未出现在已排零件中'
+        },
+        {
+          code: 'V-04', label: '成功制令不在 unplacedParts',
+          ok: successful.every(morder => !unplaced.some(part => resolvePartMorderNo(part) === morder)),
+          detail: '成功制令未进入失败池'
+        },
+        {
+          code: 'V-05', label: 'parts 关键字段齐全',
+          ok: allParts.every(part => resolvePartMorderNo(part) && resolvePartSortNumber(part) !== '' && resolvePartProcessingSequence(part) !== '' && resolvePartContourId(part)),
+          detail: 'morderNo / sortNumber / processingSequence / contourId 均存在'
+        },
+        {
+          code: 'V-06', label: 'contourId 引用完整',
+          ok: allParts.every(part => contourMap.has(resolvePartContourId(part))) && unplaced.every(part => contourMap.has(resolvePartContourId(part)) || !resolvePartContourId(part)),
+          detail: 'parts 与 unplacedParts 能找到 contour'
+        },
+        {
+          code: 'V-07', label: 'back 坐标公式一致',
+          ok: validateBackPose(allParts, contourMap),
+          detail: 'back.x / back.y / back.rotation'
+        },
+        {
+          code: 'V-08', label: 'processingSequence 不重复',
+          ok: sheets.every(sheet => uniqueCount((sheet.parts || []).map(p => resolvePartProcessingSequence(p))) === (sheet.parts || []).length),
+          detail: '同一板内 processingSequence 唯一'
+        },
+        {
+          code: 'V-09', label: 'sortNumber 唯一性',
+          ok: uniqueCount(allParts.map(p => `${resolvePartMorderNo(p)}:${resolvePartSortNumber(p)}`)) === allParts.length,
+          detail: 'morderNo + sortNumber 组合唯一'
+        },
+        {
+          code: 'V-10', label: '利用率范围合法',
+          ok: [result.utilization, result.packageUtilizationRate, ...sheets.flatMap(s => [resolveSheetUtilization(s), resolveSheetPackageUtilization(s)])]
+            .filter(v => v != null && v !== '')
+            .every(v => Number(v) >= 0 && Number(v) <= 1),
+          detail: '整体与板材利用率在 [0,1]'
+        },
+        {
+          code: 'V-11', label: 'sheetId 非空',
+          ok: sheets.every(sheet => String(sheet.sheetId || '').trim().length > 0),
+          detail: 'sheetId 直接回传请求中的标识'
+        },
+        {
+          code: 'V-12', label: 'trimmingApplied 取值合法',
+          ok: trimmingAppliedValue === 0 || trimmingAppliedValue === 1,
+          detail: 'result.trimmingApplied 为 0 或 1'
+        }
+      ];
+
+      const passCount = checks.filter(item => item.ok).length;
+      const failCount = checks.length - passCount;
+      return {
+        items: checks.map(item => ({ ...item, status: item.ok ? 'pass' : 'fail' })),
+        passCount,
+        failCount
+      };
+    }
+
+    function uniqueCount(list) {
+      return new Set(list.map(v => String(v))).size;
+    }
+
+    const semanticPoint = (point, scale = 1) => {
+      if (Array.isArray(point)) {
+        return { x: Number(point[0] || 0) / scale, y: Number(point[1] || 0) / scale };
+      }
+      return { x: Number(point?.x || 0) / scale, y: Number(point?.y || 0) / scale };
+    };
+
+    const semanticPoints = (list, scale = 1) => {
+      if (!Array.isArray(list)) {
+        return [];
+      }
+      if (list.length > 0 && typeof list[0] === 'number') {
+        const points = [];
+        for (let index = 0; index + 1 < list.length; index += 2) {
+          points.push({ x: Number(list[index] || 0) / scale, y: Number(list[index + 1] || 0) / scale });
+        }
+        return points;
+      }
+      return list.map(point => semanticPoint(point, scale));
+    };
+
+    const appendSemanticPoint = (target, point) => {
+      if (!point) return;
+      const next = semanticPoint(point);
+      const last = target[target.length - 1];
+      if (!last || last.x !== next.x || last.y !== next.y) {
+        target.push(next);
+      }
+    };
+
+    const closeSemanticRing = (points) => {
+      if (points.length > 1) {
+        appendSemanticPoint(points, points[0]);
+      }
+      return points;
+    };
+
+    const sampleSemanticArc = (center, radius, startRad, endRad, ccw, step = Math.PI / 24) => {
+      let delta = endRad - startRad;
+      if (ccw) {
+        while (delta <= 0) delta += Math.PI * 2;
+      } else {
+        while (delta >= 0) delta -= Math.PI * 2;
+      }
+      const segments = Math.max(1, Math.ceil(Math.abs(delta) / step));
+      const points = [];
+      for (let index = 0; index <= segments; index += 1) {
+        const angle = startRad + (delta * index / segments);
+        points.push({
+          x: center.x + radius * Math.cos(angle),
+          y: center.y + radius * Math.sin(angle),
+        });
+      }
+      return points;
+    };
+
+    const sampleBulgeSegment = (start, end, bulge) => {
+      const chord = Math.hypot(end.x - start.x, end.y - start.y);
+      if (!chord || Math.abs(bulge) < 1e-9) {
+        return [start, end];
+      }
+      const absBulge = Math.abs(bulge);
+      const midpoint = { x: (start.x + end.x) / 2, y: (start.y + end.y) / 2 };
+      const normal = { x: -(end.y - start.y) / chord, y: (end.x - start.x) / chord };
+      const centerOffset = chord * (1 - absBulge * absBulge) / (4 * bulge);
+      const radius = chord * (1 + absBulge * absBulge) / (4 * absBulge);
+      const center = {
+        x: midpoint.x + normal.x * centerOffset,
+        y: midpoint.y + normal.y * centerOffset,
+      };
+      const startRad = Math.atan2(start.y - center.y, start.x - center.x);
+      const endRad = startRad + (4 * Math.atan(bulge));
+      return sampleSemanticArc(center, radius, startRad, endRad, bulge >= 0);
+    };
+
+    const sampleSemanticSpline = (primitive, lengthScale) => {
+      const degree = Math.max(1, Math.round(Number(primitive?.[1] || 3)));
+      const closed = Boolean(Number(primitive?.[2] || 0));
+      const controlPoints = semanticPoints(primitive?.[3], lengthScale);
+      if (controlPoints.length <= 2) {
+        return controlPoints.slice();
+      }
+      const getPoint = (index) => {
+        if (closed) {
+          const wrapped = ((index % controlPoints.length) + controlPoints.length) % controlPoints.length;
+          return controlPoints[wrapped];
+        }
+        if (index < 0) return controlPoints[0];
+        if (index >= controlPoints.length) return controlPoints[controlPoints.length - 1];
+        return controlPoints[index];
+      };
+      const catmullRom = (p0, p1, p2, p3, t) => {
+        const t2 = t * t;
+        const t3 = t2 * t;
+        return {
+          x: 0.5 * ((2 * p1.x) + (-p0.x + p2.x) * t + (2 * p0.x - 5 * p1.x + 4 * p2.x - p3.x) * t2 + (-p0.x + 3 * p1.x - 3 * p2.x + p3.x) * t3),
+          y: 0.5 * ((2 * p1.y) + (-p0.y + p2.y) * t + (2 * p0.y - 5 * p1.y + 4 * p2.y - p3.y) * t2 + (-p0.y + 3 * p1.y - 3 * p2.y + p3.y) * t3),
+        };
+      };
+      const points = [];
+      const samplesPerSegment = Math.max(8, degree * 4);
+      const segmentCount = closed ? controlPoints.length : controlPoints.length - 1;
+      for (let segmentIndex = 0; segmentIndex < segmentCount; segmentIndex += 1) {
+        for (let stepIndex = 0; stepIndex < samplesPerSegment; stepIndex += 1) {
+          if (segmentIndex > 0 && stepIndex === 0) {
+            continue;
+          }
+          const point = catmullRom(
+            getPoint(segmentIndex - 1),
+            getPoint(segmentIndex),
+            getPoint(segmentIndex + 1),
+            getPoint(segmentIndex + 2),
+            stepIndex / samplesPerSegment,
+          );
+          appendSemanticPoint(points, point);
+        }
+      }
+      appendSemanticPoint(points, controlPoints[controlPoints.length - 1]);
+      if (closed) {
+        closeSemanticRing(points);
+      }
+      return points;
+    };
+
+    const semanticPrimitiveToPoints = (primitive, lengthScale, angleScale) => {
+      if (!Array.isArray(primitive) || primitive.length === 0) {
+        return [];
+      }
+      const type = String(primitive[0] || '').toUpperCase();
+      switch (type) {
+        case 'L':
+          return [semanticPoint([primitive[1], primitive[2]], lengthScale), semanticPoint([primitive[3], primitive[4]], lengthScale)];
+        case 'P': {
+          const closed = Boolean(Number(primitive[1] || 0));
+          const points = semanticPoints(primitive[2], lengthScale);
+          if (closed) closeSemanticRing(points);
+          return points;
+        }
+        case 'LW': {
+          const closed = Boolean(Number(primitive[1] || 0));
+          const raw = Array.isArray(primitive[2]) ? primitive[2] : [];
+          const vertices = [];
+          for (let index = 0; index + 2 < raw.length; index += 3) {
+            vertices.push({
+              x: Number(raw[index] || 0) / lengthScale,
+              y: Number(raw[index + 1] || 0) / lengthScale,
+              bulge: Number(raw[index + 2] || 0),
+            });
+          }
+          if (vertices.length <= 1) {
+            return vertices.map(({ x, y }) => ({ x, y }));
+          }
+          const points = [];
+          const segmentCount = closed ? vertices.length : vertices.length - 1;
+          for (let index = 0; index < segmentCount; index += 1) {
+            const current = vertices[index];
+            const next = vertices[(index + 1) % vertices.length];
+            const segment = Math.abs(current.bulge) > 1e-9 ? sampleBulgeSegment(current, next, current.bulge) : [current, next];
+            segment.forEach(point => appendSemanticPoint(points, point));
+          }
+          if (closed) closeSemanticRing(points);
+          return points;
+        }
+        case 'A': {
+          const center = semanticPoint([primitive[1], primitive[2]], lengthScale);
+          const radius = Math.abs(Number(primitive[3] || 0) / lengthScale);
+          const startRad = (Number(primitive[4] || 0) / angleScale) * Math.PI / 180;
+          const endRad = (Number(primitive[5] || 0) / angleScale) * Math.PI / 180;
+          const ccw = primitive.length > 6 ? Boolean(primitive[6]) : true;
+          return sampleSemanticArc(center, radius, startRad, endRad, ccw);
+        }
+        case 'C': {
+          const center = semanticPoint([primitive[1], primitive[2]], lengthScale);
+          const radius = Math.abs(Number(primitive[3] || 0) / lengthScale);
+          return sampleSemanticArc(center, radius, 0, Math.PI * 2, true);
+        }
+        case 'S':
+          return sampleSemanticSpline(primitive, lengthScale);
+        default:
+          return [];
+      }
+    };
+
+    const resolveContourGeometry = (contour) => {
+      const semantic = contour?.geometry;
+      if (semantic && Array.isArray(semantic.r)) {
+        const lengthScale = Math.pow(10, Number.isFinite(Number(semantic.q)) ? Number(semantic.q) : 3);
+        const angleScale = Math.pow(10, Number.isFinite(Number(semantic.qa)) ? Number(semantic.qa) : 3);
+        const rings = semantic.r.map((ring) => {
+          const isHole = Array.isArray(ring) ? Boolean(Number(ring[0] || 0)) : Boolean(ring?.isHole);
+          const primitives = Array.isArray(ring) ? (Array.isArray(ring[1]) ? ring[1] : []) : (Array.isArray(ring?.primitives) ? ring.primitives : []);
+          const points = [];
+          primitives.forEach((primitive) => {
+            semanticPrimitiveToPoints(primitive, lengthScale, angleScale).forEach((point) => appendSemanticPoint(points, point));
+          });
+          if (points.length > 2) closeSemanticRing(points);
+          return { isHole, points };
+        }).filter((ring) => ring.points.length > 0);
+        const outerRing = rings.find((ring) => !ring.isHole);
+        if (outerRing) {
+          return { outer: outerRing.points, holes: rings.filter((ring) => ring.isHole).map((ring) => ring.points), bounds: boundingBox(outerRing.points) };
+        }
+      }
+
+      const outer = semanticPoints(contour?.outerContour);
+      if (!outer.length) {
+        return null;
+      }
+      return {
+        outer,
+        holes: Array.isArray(contour?.holes) ? contour.holes.map(normalizeHolePoints).filter((points) => points.length > 0) : [],
+        bounds: boundingBox(outer),
+      };
+    };
+
+    function validateBackPose(allParts, contourMap) {
+      if (!allParts.length) return false;
+      return allParts.every(part => {
+        const front = part.front || {};
+        const back = part.back || {};
+        const contour = contourMap.get(resolvePartContourId(part));
+        if (!contour) return false;
+        const marginX = Number(part.marginX ?? part.margin_x);
+        const marginY = Number(part.marginY ?? part.margin_y);
+        const sheetWidth = Number(part.sheetWidth ?? part.sheet_width ?? part.width ?? part.sheet?.width);
+        const frontRotation = Number(front.rotation ?? 0);
+        const radians = frontRotation * Math.PI / 180;
+        const offsetX = marginX * Math.cos(radians) - marginY * Math.sin(radians);
+        const offsetY = marginX * Math.sin(radians) + marginY * Math.cos(radians);
+        const xOk = Number.isFinite(marginX) && Number.isFinite(marginY)
+          ? approxEqual(Number(back.x || 0), Number(front.x || 0) + offsetX, 0.001)
+          : Number.isFinite(Number(back.x)) && Number.isFinite(Number(front.x));
+        const rotationOk = approxEqual(normalizeAngle(Number(back.rotation || 0)), normalizeAngle(-Number(front.rotation || 0)), 0.001);
+        const yOk = Number.isFinite(sheetWidth) && Number.isFinite(marginX) && Number.isFinite(marginY)
+          ? approxEqual(Number(back.y || 0), sheetWidth - (Number(front.y || 0) + offsetY), 0.001)
+          : Number.isFinite(Number(back.y));
+        return xOk && rotationOk && yOk;
+      });
+    }
+
+    function normalizeRotationHeight(box, rotation) {
+      const rad = Math.abs((Number(rotation) || 0) % 180) * Math.PI / 180;
+      return Math.abs(box.height * Math.cos(rad)) + Math.abs(box.width * Math.sin(rad));
+    }
+
+    function normalizeAngle(angle) {
+      let v = Number(angle) || 0;
+      while (v <= -180) v += 360;
+      while (v > 180) v -= 360;
+      return Number(v.toFixed(3));
+    }
+
+    function approxEqual(a, b, eps = 0.001) {
+      return Math.abs(Number(a) - Number(b)) <= eps;
+    }
+
+    function boundingBox(points) {
+      const xs = points.map(p => p.x);
+      const ys = points.map(p => p.y);
+      return {
+        minX: Math.min(...xs),
+        maxX: Math.max(...xs),
+        minY: Math.min(...ys),
+        maxY: Math.max(...ys),
+        width: Math.max(...xs) - Math.min(...xs),
+        height: Math.max(...ys) - Math.min(...ys)
+      };
+    }
+
+    function rotatePoint(point, center, rotationDeg) {
+      const rad = rotationDeg * Math.PI / 180;
+      const dx = point.x - center.x;
+      const dy = point.y - center.y;
+      return {
+        x: Math.cos(rad) * dx - Math.sin(rad) * dy + center.x,
+        y: Math.sin(rad) * dx + Math.cos(rad) * dy + center.y
+      };
+    }
+
+    function normalizeHolePoints(hole) {
+      const rawPoints = Array.isArray(hole?.points) ? hole.points : (Array.isArray(hole) ? hole : []);
+      return rawPoints
+        .map(pt => ({ x: Number(pt?.x), y: Number(pt?.y) }))
+        .filter(pt => Number.isFinite(pt.x) && Number.isFinite(pt.y));
+    }
+
+    function transformContourToBoard(contour, front) {
+      const geometry = resolveContourGeometry(contour);
+      const outer = geometry?.outer || (contour.outerContour || []).map(p => ({ x: Number(p.x), y: Number(p.y) }));
+      if (!outer.length) return { outer: [], holes: [] };
+      const box = contour.boundingBox || geometry?.bounds || boundingBox(outer);
+      const center = { x: box.minX + box.width / 2, y: box.minY + box.height / 2 };
+      const rotatedOuter = outer.map(pt => rotatePoint(pt, center, Number(front.rotation || 0)));
+      const rotatedBox = boundingBox(rotatedOuter);
+      const offsetX = Number(front.x || 0) - rotatedBox.minX;
+      const offsetY = Number(front.y || 0) - rotatedBox.minY;
+      const translate = (pt) => ({ x: pt.x + offsetX, y: pt.y + offsetY });
+      return {
+        outer: rotatedOuter.map(translate),
+        holes: (geometry?.holes || contour.holes || [])
+          .map(hole => normalizeHolePoints(hole).map(pt => translate(rotatePoint(pt, center, Number(front.rotation || 0)))))
+          .filter(hole => hole.length)
+      };
+    }
+
+    function canvasPointFromBoard(point, layout) {
+      return {
+        x: layout.padLeft + point.x * layout.scale,
+        y: layout.canvasHeight - layout.padBottom - point.y * layout.scale
+      };
+    }
+
+    function pointInPolygon(point, polygon) {
+      let inside = false;
+      for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
+        const xi = polygon[i].x, yi = polygon[i].y;
+        const xj = polygon[j].x, yj = polygon[j].y;
+        const intersect = ((yi > point.y) !== (yj > point.y)) &&
+          (point.x < (xj - xi) * (point.y - yi) / ((yj - yi) || 1e-9) + xi);
+        if (intersect) inside = !inside;
+      }
+      return inside;
+    }
+
+    function renderCanvas(sheet, sheets, result) {
+      const canvas = document.getElementById('resultCanvas');
+      if (!canvas) return;
+      const stage = document.getElementById('canvasStage');
+      const rect = stage.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = Math.max(1, Math.floor(rect.width * dpr));
+      canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+      canvas.style.width = rect.width + 'px';
+      canvas.style.height = rect.height + 'px';
+
+      const ctx = canvas.getContext('2d');
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, rect.width, rect.height);
+
+      if (!sheet) {
+        ctx.fillStyle = '#93a9bf';
+        ctx.font = '14px sans-serif';
+        ctx.fillText('暂无板材数据', 24, 36);
+        return;
+      }
+
+      const padLeft = 42;
+      const padRight = 24;
+      const padTop = 26;
+      const padBottom = 42;
+      const boardWidth = Number(sheet.length || sheet.width || 1);
+      const boardHeight = Number(sheet.width || 1);
+      const scale = Math.min((rect.width - padLeft - padRight) / boardWidth, (rect.height - padTop - padBottom) / boardHeight) * (state.canvasZoom || 1);
+      const layout = { scale, padLeft, padRight, padTop, padBottom, canvasHeight: rect.height };
+
+      const boardX = padLeft;
+      const boardY = padBottom;
+      const boardPxW = boardWidth * scale;
+      const boardPxH = boardHeight * scale;
+
+      ctx.save();
+      ctx.fillStyle = 'rgba(255,255,255,0.04)';
+      ctx.fillRect(boardX, rect.height - boardY - boardPxH, boardPxW, boardPxH);
+      ctx.strokeStyle = 'rgba(255,255,255,0.22)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(boardX, rect.height - boardY - boardPxH, boardPxW, boardPxH);
+
+      const margins = {
+        left: Number(sheet.marginLeft || 0),
+        right: Number(sheet.marginRight || 0),
+        top: Number(sheet.marginTop || 0),
+        bottom: Number(sheet.marginBottom || 0)
+      };
+      ctx.setLineDash([6, 5]);
+      ctx.strokeStyle = 'rgba(73, 214, 193, 0.32)';
+      ctx.strokeRect(
+        boardX + margins.left * scale,
+        rect.height - boardY - boardPxH + margins.bottom * scale,
+        boardPxW - (margins.left + margins.right) * scale,
+        boardPxH - (margins.top + margins.bottom) * scale
+      );
+      ctx.setLineDash([]);
+
+      const partHitAreas = [];
+      const contourMap = new Map((result?.contours || []).map(c => [resolvePartContourId(c), c]).filter(([key]) => Boolean(key)));
+      const palette = ['#49d6c1', '#f7c56b', '#7ac9ff', '#8d9eff', '#74e29b', '#ff9faa', '#6ab7ff'];
+
+      (sheet.parts || []).forEach((part, index) => {
+        const contour = contourMap.get(resolvePartContourId(part));
+        const color = palette[index % palette.length];
+        if (contour) {
+          const transformed = transformContourToBoard(contour, part.front || {});
+          const outerPx = transformed.outer.map(pt => canvasPointFromBoard(pt, layout));
+          drawPolygon(ctx, outerPx, color, 'rgba(0,0,0,0.16)');
+          (transformed.holes || []).forEach(hole => {
+            if (hole.length) drawPolygon(ctx, hole.map(pt => canvasPointFromBoard(pt, layout)), 'rgba(0,0,0,0.36)', 'rgba(255,255,255,0.8)', true);
+          });
+          const bbox = boundingBox(transformed.outer);
+          const center = canvasPointFromBoard({ x: bbox.minX + bbox.width / 2, y: bbox.minY + bbox.height / 2 }, layout);
+          ctx.save();
+          ctx.fillStyle = 'rgba(6, 13, 21, 0.35)';
+          ctx.font = '600 11px var(--font-body)';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          const label = `${String(resolvePartMorderNo(part) || '').slice(0, 10)} / ${resolvePartSortNumber(part) ?? ''}`;
+          ctx.fillText(label, center.x, center.y);
+          ctx.restore();
+          partHitAreas.push({ polygon: outerPx, payload: part, contour, color });
+        } else if (part.front) {
+          const x = boardX + Number(part.front.x || 0) * scale;
+          const y = rect.height - boardY - Number(part.front.y || 0) * scale;
+          ctx.save();
+          ctx.fillStyle = color;
+          ctx.globalAlpha = 0.32;
+          ctx.fillRect(x, y, 60, 40);
+          ctx.globalAlpha = 1;
+          ctx.strokeStyle = color;
+          ctx.strokeRect(x, y, 60, 40);
+          ctx.fillStyle = '#ffffff';
+          ctx.font = '600 10px var(--font-body)';
+          ctx.fillText(String(resolvePartMorderNo(part) || ''), x + 6, y + 22);
+          ctx.restore();
+        }
+      });
+
+      ctx.restore();
+      ctx.fillStyle = '#d8e7f5';
+      ctx.font = '700 12px var(--font-body)';
+      ctx.fillText(`${sheet.sheetNo || sheet.sheetId || 'Sheet'} · ${boardWidth} × ${boardHeight} mm`, 18, 22);
+      ctx.fillStyle = 'rgba(216,231,245,0.8)';
+      ctx.fillText(`利用率 ${formatRate(resolveSheetUtilization(sheet))} / 包材 ${formatRate(resolveSheetPackageUtilization(sheet))}`, 18, rect.height - 16);
+
+      canvas.onmousemove = (ev) => {
+        const r = canvas.getBoundingClientRect();
+        const x = ev.clientX - r.left;
+        const y = ev.clientY - r.top;
+        const hit = partHitAreas.find(area => pointInPolygon({ x, y }, area.polygon));
+        if (hit) {
+          state.canvasHover = hit;
+          showTooltip(ev.clientX, ev.clientY, hit);
+        } else {
+          state.canvasHover = null;
+          hideTooltip();
+        }
+      };
+      canvas.onmouseleave = () => hideTooltip();
+    }
+
+    function drawPolygon(ctx, points, fillStyle, strokeStyle, hole = false) {
+      if (!points.length) return;
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(points[0].x, points[0].y);
+      for (let i = 1; i < points.length; i++) ctx.lineTo(points[i].x, points[i].y);
+      ctx.closePath();
+      ctx.fillStyle = fillStyle;
+      ctx.strokeStyle = strokeStyle || fillStyle;
+      ctx.lineWidth = hole ? 1.5 : 2;
+      if (hole) {
+        ctx.setLineDash([4, 3]);
+        ctx.fill();
+      } else {
+        ctx.fill();
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function showTooltip(x, y, hit) {
+      const payload = hit.payload || {};
+      const front = payload.front || {};
+      const back = payload.back || {};
+      els.tooltip.innerHTML = `
+        <strong>${escapeHtml(resolvePartMorderNo(payload) || '—')} / ${escapeHtml(resolvePartSortNumber(payload) ?? '')}</strong>
+        <div>${escapeHtml(payload.materialSpecification || '')}</div>
+        <div>processingSequence: ${escapeHtml(resolvePartProcessingSequence(payload) ?? '—')}</div>
+        <div>contourId: ${escapeHtml(resolvePartContourId(payload) || '—')}</div>
+        <div>front: (${escapeHtml(front.x ?? '—')}, ${escapeHtml(front.y ?? '—')}, ${escapeHtml(front.rotation ?? '—')}°)</div>
+        <div>back: (${escapeHtml(back.x ?? '—')}, ${escapeHtml(back.y ?? '—')}, ${escapeHtml(back.rotation ?? '—')}°)</div>
+      `;
+      els.tooltip.style.left = (x + 14) + 'px';
+      els.tooltip.style.top = (y + 14) + 'px';
+      els.tooltip.style.display = 'block';
+    }
+
+    function hideTooltip() {
+      els.tooltip.style.display = 'none';
+    }
+
+    function renderAll() {
+      renderTopbar();
+      renderRequestTab();
+      renderMonitorTab();
+      renderResultTab();
+      renderTestsTab();
+      renderLogs();
+      if (state.currentResult) {
+        state.selectedTaskId = state.currentResult.taskId || state.selectedTaskId;
+      }
+    }
+
+    function updateTaskRecord(record, source = '') {
+      const idx = state.tasks.findIndex(t => t.taskId === record.taskId);
+      const prev = idx >= 0 ? state.tasks[idx] : {};
+      const merged = {
+        ...prev,
+        ...record,
+        lastUpdatedAt: nowIso()
+      };
+      if (idx >= 0) state.tasks[idx] = merged;
+      else state.tasks.unshift(merged);
+      state.selectedTaskId = merged.taskId;
+      if (record.result) {
+        state.currentResult = {
+          taskId: merged.taskId,
+          taskStatus: merged.taskStatus,
+          requestHash: merged.requestHash,
+          requestSnapshot: merged.requestSnapshot || null,
+          result: record.result
+        };
+      }
+      saveState();
+      renderMonitorTab();
+      if (state.currentResult) renderResultTab();
+      renderRequestTabMaybeDeferred({ deferWhileEditing: source === 'poll' });
+    }
+
+    function updateTaskFromResponse(taskId, response, meta = {}) {
+      const normalized = normalizeTaskEnvelope(response, taskId);
+      const record = {
+        taskId: normalized.taskId || taskId,
+        requestHash: normalized.requestHash || meta.requestHash || '',
+        taskStatus: normalized.taskStatus,
+        queuePosition: normalized.queuePosition,
+        submittedAt: normalized.submittedAt,
+        startedAt: normalized.startedAt,
+        finishedAt: normalized.finishedAt,
+        failureSummary: normalized.failureSummary || (normalized.result?.failureSummary?.message ?? null),
+        requestSnapshot: meta.requestSnapshot || null,
+        result: normalized.result,
+        lastResponse: meta.lastResponse || null
+      };
+      updateTaskRecord(record, meta.source || '');
+      if (record.result) {
+        state.currentResult = {
+          taskId: record.taskId,
+          taskStatus: record.taskStatus,
+          requestHash: record.requestHash,
+          requestSnapshot: record.requestSnapshot || null,
+          result: record.result
+        };
+        saveState();
+        renderResultTab();
+      }
+      if (record.taskStatus && isTerminal(record.taskStatus)) {
+        stopPollingTask(taskId);
+      }
+    }
+
+    function stopPollingTask(taskId) {
+      state.pollingBusy.delete(taskId);
+      if (state.pollingBusy.size === 0) {
+        updatePollStatus();
+      }
+    }
+
+    async function fetchJson(method, path, body, options = {}) {
+      const headers = {
+        ...(state.config.apiKey ? { 'X-Api-Key': state.config.apiKey } : {}),
+        ...(options.headers || {})
+      };
+      if (body != null) {
+        headers['Content-Type'] = 'application/json';
+      }
+      const timeoutMs = (options.timeoutSec ?? state.config.requestTimeoutSec) * 1000;
+      const baseUrls = getBaseUrlCandidates();
+      let lastError = null;
+
+      for (let index = 0; index < baseUrls.length; index += 1) {
+        const baseUrl = baseUrls[index];
+        const controller = new AbortController();
+        const start = performance.now();
+        const timer = setTimeout(() => controller.abort(new DOMException('Request timed out', 'AbortError')), timeoutMs);
+        try {
+          const url = buildUrl(path, baseUrl);
+          const response = await fetch(url, {
+            method,
+            headers,
+            body: body == null ? undefined : JSON.stringify(body),
+            signal: controller.signal
+          });
+          const durationMs = performance.now() - start;
+          const text = await response.text();
+          const parsed = parseResponseBody(text);
+          const headersObj = {};
+          response.headers.forEach((value, key) => headersObj[key] = value);
+          return {
+            ok: response.ok,
+            status: response.status,
+            statusText: response.statusText,
+            durationMs,
+            bodyText: parsed.text,
+            bodyJson: parsed.json,
+            headers: headersObj
+          };
+        } catch (err) {
+          lastError = err;
+          if (err?.name === 'AbortError' || index === baseUrls.length - 1) {
+            throw err;
+          }
+        } finally {
+          clearTimeout(timer);
+        }
+      }
+
+      throw lastError || new Error('请求失败');
+    }
+
+    function parseResponseBody(text) {
+      try {
+        return { text, json: text ? JSON.parse(text) : null };
+      } catch {
+        return { text: text || '(empty)', json: null };
+      }
+    }
+
+    function makeTaskRowFromResponse(payload, raw) {
+      return {
+        taskId: payload.taskId || state.requestForm.taskId,
+        requestHash: payload.requestHash || '',
+        taskStatus: payload.taskStatus || payload.status || '',
+        queuePosition: payload.queuePosition ?? null,
+        submittedAt: payload.submittedAt || null,
+        startedAt: payload.startedAt || null,
+        finishedAt: payload.finishedAt || null,
+        failureSummary: payload.failureSummary || null,
+        lastResponse: raw,
+        result: payload.result || null
+      };
+    }
+
+    async function sendNestRequest({ requestOverride = null, configOverride = null } = {}) {
+      const backupConfig = clone(state.config);
+      if (configOverride) state.config = { ...state.config, ...configOverride };
+      let body;
+      try {
+        const activeEl = document.activeElement;
+        if (activeEl?.matches('#requestTab [data-path]')) {
+          updateRequestPath(activeEl.dataset.path, activeEl.value, activeEl.type === 'number');
+        }
+        body = normalizeRequestObject(requestOverride || syncRequestStateForSubmission());
+        body = stripEmptyFields(body);
+      } catch (err) {
+        const message = err?.message || String(err);
+        state.response = {
+          ok: false,
+          status: 'ERR',
+          statusText: 'Request failed',
+          durationMs: 0,
+          bodyText: message,
+          bodyJson: null,
+          headers: {}
+        };
+        state.jsonError = state.requestMode === 'json' ? `JSON 解析失败：${message}` : '';
+        addLog({ method: 'POST', url: '/nest', ok: false, status: 'ERR', statusLabel: message, durationMs: 0 });
+        renderRequestTab();
+        state.config = backupConfig;
+        renderTopbar();
+        return;
+      }
+      state.requestForm = body;
+      state.requestJsonText = prettyJson(body);
+      state.jsonError = '';
+      const historyAdded = addRequestHistoryEntry(body);
+      showToast(historyAdded ? '请求已发出，已加入请求记录' : '请求已发出，相同请求未重复记录', 'info');
+      renderRequestTab();
+
+      let response;
+      try {
+        response = await fetchJson('POST', '/nest', body);
+      } catch (err) {
+        const message = err?.name === 'AbortError' ? '请求超时' : (err?.message || String(err));
+        const durationMs = 0;
+        state.response = {
+          ok: false,
+          status: 'ERR',
+          statusText: 'Request failed',
+          durationMs,
+          bodyText: message,
+          bodyJson: null,
+          headers: {}
+        };
+        addLog({ method: 'POST', url: '/nest', ok: false, status: 'ERR', statusLabel: message, durationMs });
+        renderRequestTab();
+        return;
+      } finally {
+        state.config = backupConfig;
+        renderTopbar();
+      }
+
+      state.response = response;
+      addLog({
+        method: 'POST',
+        url: '/nest',
+        ok: response.ok,
+        status: response.status,
+        statusLabel: `${response.status} ${response.statusText || ''}`.trim(),
+        durationMs: response.durationMs
+      });
+
+      const payload = response.bodyJson;
+      if (payload && typeof payload === 'object') {
+        const normalized = normalizeTaskEnvelope(payload, body.taskId);
+        const resolvedTaskId = normalized.taskId || body.taskId;
+        const resolvedRequestHash = normalized.requestHash || state.tasks.find(task => task.taskId === resolvedTaskId)?.requestHash || '';
+
+        if (looksLikeBusinessResult(normalized.result)) {
+          updateTaskRecord({
+            taskId: resolvedTaskId,
+            requestHash: resolvedRequestHash,
+            taskStatus: normalized.taskStatus,
+            requestSnapshot: body,
+            result: normalized.result,
+            lastResponse: response
+          }, 'nest-result');
+        } else if (resolvedTaskId) {
+          updateTaskFromResponse(resolvedTaskId, payload, { source: 'nest', lastResponse: response, requestSnapshot: body });
+        }
+
+        state.selectedTaskId = resolvedTaskId;
+        if (looksLikeBusinessResult(normalized.result)) {
+          state.currentResult = {
+            taskId: resolvedTaskId,
+            taskStatus: normalized.taskStatus,
+            requestHash: resolvedRequestHash,
+            requestSnapshot: body,
+            result: normalized.result
+          };
+          renderResultTab();
+          setActiveTab('resultTab');
+        } else {
+          setActiveTab('monitorTab');
+        }
+      }
+      renderRequestTab();
+    }
+
+    async function queryTask(taskId, { fromPoll = false } = {}) {
+      const id = (taskId || state.selectedTaskId || document.getElementById('taskIdQuery')?.value || '').trim();
+      if (!id) throw new Error('请输入 taskId');
+      const response = await fetchJson('GET', `/tasks/${encodeURIComponent(id)}`);
+      addLog({
+        method: 'GET',
+        url: `/tasks/${id}`,
+        ok: response.ok,
+        status: response.status,
+        statusLabel: `${response.status} ${response.statusText || ''}`.trim(),
+        durationMs: response.durationMs
+      });
+
+      state.response = response;
+      const payload = response.bodyJson;
+      if (payload && typeof payload === 'object') {
+        updateTaskFromResponse(id, payload, { source: fromPoll ? 'poll' : 'manual', lastResponse: response });
+        const normalized = normalizeTaskEnvelope(payload, id);
+        if (looksLikeBusinessResult(normalized.result)) {
+          state.currentResult = {
+            taskId: normalized.taskId || id,
+            taskStatus: normalized.taskStatus,
+            requestHash: normalized.requestHash,
+            result: normalized.result
+          };
+          renderResultTab();
+        }
+      } else {
+        state.response = response;
+      }
+      renderRequestTabMaybeDeferred({ deferWhileEditing: fromPoll });
+      renderMonitorTab();
+      return response;
+    }
+
+    async function cancelTask(taskId) {
+      const id = (taskId || state.selectedTaskId || '').trim();
+      if (!id) throw new Error('请输入 taskId');
+      const response = await fetchJson('POST', `/tasks/${encodeURIComponent(id)}/cancel`);
+      addLog({
+        method: 'POST',
+        url: `/tasks/${id}/cancel`,
+        ok: response.ok,
+        status: response.status,
+        statusLabel: `${response.status} ${response.statusText || ''}`.trim(),
+        durationMs: response.durationMs
+      });
+      state.response = response;
+      const payload = response.bodyJson;
+      if (payload && typeof payload === 'object') {
+        updateTaskFromResponse(id, payload, { source: 'cancel', lastResponse: response });
+      }
+      renderRequestTab();
+      renderMonitorTab();
+      return response;
+    }
+
+    function startPolling() {
+      clearInterval(state.pollTimer);
+      state.pollTimer = setInterval(() => {
+        if (!state.pollingEnabled) return;
+        const active = state.tasks.filter(task => ['QUEUED', 'RUNNING', 'CANCELLING'].includes(String(task.taskStatus || '').toUpperCase()));
+        active.slice(0, 20).forEach(task => {
+          if (state.pollingBusy.has(task.taskId)) return;
+          state.pollingBusy.add(task.taskId);
+          queryTask(task.taskId, { fromPoll: true }).catch(err => {
+            addLog({
+              method: 'GET',
+              url: `/tasks/${task.taskId}`,
+              ok: false,
+              status: 'ERR',
+              statusLabel: err?.message || '轮询失败',
+              durationMs: 0
+            });
+          }).finally(() => stopPollingTask(task.taskId));
+        });
+      }, Math.max(1, Number(state.config.pollIntervalSec || 2)) * 1000);
+    }
+
+    function stopPolling() {
+      clearInterval(state.pollTimer);
+      state.pollTimer = null;
+    }
+
+    function parseJsonFromEditor() {
+      const editor = document.getElementById('requestJsonEditor');
+      if (!editor) return false;
+      try {
+        const parsed = JSON.parse(editor.value);
+        state.requestForm = normalizeRequestObject(parsed);
+        state.jsonError = '';
+        persistRequestState();
+        renderRequestTab();
+        return true;
+      } catch (err) {
+        state.jsonError = `JSON 解析失败：${err.message}`;
+        renderRequestTab();
+        return false;
+      }
+    }
+
+    function loadRequestSample(sample = clone(SAMPLE_REQUEST)) {
+      state.requestForm = normalizeRequestObject(sample);
+      state.jsonError = '';
+      persistRequestState();
+      renderRequestTab();
+    }
+
+    function currentRequestToJson() {
+      state.requestForm = currentRequestBody();
+      persistRequestState();
+      const editor = document.getElementById('requestJsonEditor');
+      if (editor) editor.value = state.requestJsonText;
+    }
+
+    function addSheetRow() {
+      state.requestForm = normalizeRequestObject(state.requestForm);
+      const templateSheet = clone(state.requestForm.sheets[0] || SAMPLE_REQUEST.sheets[0] || {});
+      state.requestForm.sheets.push({
+        ...templateSheet,
+        sheetId: uniqueSheetId()
+      });
+      currentRequestToJson();
+      renderRequestTab();
+    }
+
+    function addOrderRow() {
+      state.requestForm = normalizeRequestObject(state.requestForm);
+      state.requestForm.productionOrders.push({
+        morderNo: '',
+        materialSpecification: '',
+        planarGraphKey: '',
+        panelMaterialCode: '',
+        quantity: '',
+        marginX: '',
+        marginY: '',
+        pbToolList: []
+      });
+      currentRequestToJson();
+      renderRequestTab();
+    }
+
+    function removeRow(collection, index) {
+      state.requestForm = normalizeRequestObject(state.requestForm);
+      state.requestForm[collection].splice(index, 1);
+      currentRequestToJson();
+      renderRequestTab();
+    }
+
+    function applyJsonEditor() {
+      const editor = document.getElementById('requestJsonEditor');
+      if (!editor) return;
+      try {
+        const parsed = JSON.parse(editor.value);
+        state.requestForm = normalizeRequestObject(parsed);
+        state.jsonError = '';
+        persistRequestState();
+        renderRequestTab();
+      } catch (err) {
+        state.jsonError = `JSON 解析失败：${err.message}`;
+        renderRequestTab();
+      }
+    }
+
+    function loadResultFromTextarea() {
+      const editor = document.getElementById('resultJsonInput');
+      if (!editor) return;
+      try {
+        const parsed = JSON.parse(editor.value);
+        const envelope = normalizeTaskEnvelope(parsed, parsed?.taskId || '');
+        state.currentResult = envelope.result ? envelope : { taskId: envelope.taskId || '', result: parsed, taskStatus: inferBusinessResultStatus(parsed) };
+        saveState();
+        renderResultTab();
+        setActiveTab('resultTab');
+      } catch (err) {
+        addLog({ method: 'POST', url: '/result-json', ok: false, status: 'ERR', statusLabel: err.message, durationMs: 0 });
+      }
+    }
+
+    async function loadLiveResult(taskId = null, { activateResultTab = true } = {}) {
+      const id = String(taskId || state.currentResult?.taskId || SAMPLE_REQUEST.taskId || state.selectedTaskId || state.tasks[0]?.taskId || '').trim();
+      if (!id) throw new Error('请输入 taskId');
+      const response = await queryTask(id, { fromPoll: true });
+      const normalized = response?.bodyJson && typeof response.bodyJson === 'object' ? normalizeTaskEnvelope(response.bodyJson, id) : null;
+      if (activateResultTab && response.ok && looksLikeBusinessResult(normalized?.result)) {
+        setActiveTab('resultTab');
+      }
+      return response;
+    }
+
+    function loadSampleResult() {
+      loadLiveResult(document.getElementById('taskIdQuery')?.value, { activateResultTab: true }).catch(err => {
+        addLog({ method: 'GET', url: '/tasks/load-live-result', ok: false, status: 'ERR', statusLabel: err?.message || '加载实时结果失败', durationMs: 0 });
+      });
+    }
+
+    async function buildCurl(requestBody) {
+      const body = requestBody || syncRequestStateForSubmission();
+      const json = JSON.stringify(body, null, 2);
+      const headers = [`-H "Content-Type: application/json"`];
+      if (state.config.apiKey) headers.push(`-H "X-Api-Key: ${state.config.apiKey.replaceAll('"', '\\"')}"`);
+      return [
+        `curl -X POST "${normalizeBaseUrl(state.config.baseUrl)}/nest" \\`,
+        ...headers.map(h => `  ${h} \\`),
+        `  -d '${json.replaceAll("'", "'\\''")}'`
+      ].join('\n');
+    }
+
+    async function copyText(text) {
+      if (navigator.clipboard?.writeText) return navigator.clipboard.writeText(text);
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      ta.remove();
+    }
+
+    async function copyTextWithToast(text, successMessage) {
+      try {
+        await copyText(text);
+        showToast(successMessage, 'success');
+      } catch (err) {
+        showToast('复制失败，请重试', 'error');
+        throw err;
+      }
+    }
+
+    function exportLogs() {
+      const text = state.logs.map(entry => `[${entry.ts}] ${entry.method} ${entry.url} -> ${entry.statusLabel || entry.status} ${entry.durationMs != null ? `${Math.round(entry.durationMs)}ms` : ''}`).join('\n');
+      const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `integrate-test-tool-logs-${Date.now()}.txt`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    function clearLogs() {
+      state.logs = [];
+      saveState();
+      renderLogs();
+    }
+
+    function clearTasks() {
+      state.tasks = [];
+      state.selectedTaskId = '';
+      saveState();
+      renderMonitorTab();
+      renderRequestTab();
+    }
+
+    function resetRequest() {
+      state.requestForm = clone(SAMPLE_REQUEST);
+      state.requestForm.taskId = uniqueTaskId();
+      state.jsonError = '';
+      persistRequestState();
+      renderRequestTab();
+    }
+
+    function loadTestCase(ac) {
+      const tc = TEST_CASES.find(item => item.ac === ac);
+      if (!tc) return;
+      state.requestForm = normalizeRequestObject(tc.build());
+      state.jsonError = '';
+      persistRequestState();
+      renderTopbar();
+      renderRequestTab();
+      addLog({ method: 'POST', url: `/testcases/${ac}/load`, ok: true, status: 'OK', statusLabel: tc.title, durationMs: 0 });
+    }
+
+    async function runTestCase(ac) {
+      const tc = TEST_CASES.find(item => item.ac === ac);
+      if (!tc) return;
+      const originalConfig = clone(state.config);
+      loadTestCase(ac);
+      if (tc.configOverride) {
+        state.config = { ...state.config, ...tc.configOverride };
+        renderTopbar();
+      }
+      try {
+        await sendNestRequest({ requestOverride: state.requestForm });
+        addLog({ method: 'POST', url: `/testcases/${ac}/run`, ok: true, status: 'OK', statusLabel: tc.title, durationMs: 0 });
+      } finally {
+        state.config = originalConfig;
+        renderTopbar();
+      }
+    }
+
+    function onInputChange(target) {
+      if (target.id === 'baseUrlInput') {
+        state.config.baseUrl = target.value.trim();
+        saveConfig();
+      } else if (target.id === 'apiKeyInput') {
+        state.config.apiKey = target.value;
+        saveConfig();
+      } else if (target.id === 'pollIntervalInput') {
+        state.config.pollIntervalSec = clampNumber(target.value, 1, 30, DEFAULT_CONFIG.pollIntervalSec);
+        saveConfig();
+        startPolling();
+      } else if (target.id === 'requestTimeoutInput') {
+        state.config.requestTimeoutSec = clampNumber(target.value, 5, 120, DEFAULT_CONFIG.requestTimeoutSec);
+        saveConfig();
+      } else if (target.id === 'themeSelect') {
+        setTheme(target.value);
+        saveConfig();
+      } else if (target.matches('[data-path]')) {
+        updateRequestPath(target.dataset.path, target.value, target.type === 'number');
+        persistRequestState();
+      } else if (target.id === 'taskIdQuery') {
+        state.selectedTaskId = target.value.trim();
+      }
+    }
+
+    function clampNumber(value, min, max, fallback) {
+      const num = Number(value);
+      if (Number.isNaN(num)) return fallback;
+      return Math.min(max, Math.max(min, num));
+    }
+
+    function updateRequestPath(path, rawValue, isNumber = false) {
+      const value = isNumber ? (rawValue === '' ? '' : Number(rawValue)) : rawValue;
+      if (path.endsWith('.pbToolListText')) {
+        const base = path.replace('.pbToolListText', '');
+        const text = String(value ?? '').trim();
+        let parsed = [];
+        if (text) {
+          try {
+            parsed = JSON.parse(text);
+          } catch {
+            parsed = [];
+          }
+        }
+        setPath(state.requestForm, base + '.pbToolList', normalizeToolList(Array.isArray(parsed) ? parsed : [parsed]));
+        return;
+      }
+      setPath(state.requestForm, path, value);
+    }
+
+    function handleClick(target) {
+      const action = target.dataset.action;
+      if (!action) return;
+      switch (action) {
+        case 'switch-mode':
+          state.requestMode = target.dataset.mode;
+          if (state.requestMode === 'json') {
+            state.requestForm = currentRequestBody();
+          }
+          persistRequestState();
+          renderRequestTab();
+          break;
+        case 'send-nest':
+          sendNestRequest().catch(err => addLog({ method: 'POST', url: '/nest', ok: false, status: 'ERR', statusLabel: err.message || String(err), durationMs: 0 }));
+          break;
+        case 'copy-curl':
+          buildCurl()
+            .then(text => copyTextWithToast(text, 'cURL 已复制'))
+            .catch(err => addLog({ method: 'POST', url: '/copy-curl', ok: false, status: 'ERR', statusLabel: err.message || String(err), durationMs: 0 }));
+          break;
+        case 'copy-response':
+          copyTextWithToast(state.response?.bodyText || '', '响应内容已复制').catch(() => {});
+          break;
+        case 'copy-request-history': {
+          const entry = state.requestHistory[Number(target.dataset.index)];
+          if (!entry) break;
+          copyTextWithToast(entry.requestText, '请求内容已复制').catch(err => addLog({ method: 'POST', url: '/request-history/copy', ok: false, status: 'ERR', statusLabel: err.message || String(err), durationMs: 0 }));
+          break;
+        }
+        case 'clear-request-history':
+          clearRequestHistory();
+          break;
+        case 'load-sample':
+          loadRequestSample();
+          break;
+        case 'reset-request':
+          resetRequest();
+          break;
+        case 'add-sheet':
+          addSheetRow();
+          break;
+        case 'add-order':
+          addOrderRow();
+          break;
+        case 'remove-sheet':
+          removeRow('sheets', Number(target.dataset.index));
+          break;
+        case 'remove-order':
+          removeRow('productionOrders', Number(target.dataset.index));
+          break;
+        case 'apply-json':
+          applyJsonEditor();
+          break;
+        case 'format-json':
+          currentRequestToJson();
+          renderRequestTab();
+          break;
+        case 'query-task':
+          queryTask(document.getElementById('taskIdQuery')?.value).catch(err => addLog({ method: 'GET', url: '/tasks/query', ok: false, status: 'ERR', statusLabel: err.message, durationMs: 0 }));
+          break;
+        case 'cancel-selected':
+          cancelTask(document.getElementById('taskIdQuery')?.value || state.selectedTaskId).catch(err => addLog({ method: 'POST', url: '/tasks/cancel', ok: false, status: 'ERR', statusLabel: err.message, durationMs: 0 }));
+          break;
+        case 'toggle-polling':
+          state.pollingEnabled = !state.pollingEnabled;
+          renderLogs();
+          break;
+        case 'clear-tasks':
+          clearTasks();
+          break;
+        case 'refresh-task':
+          queryTask(target.dataset.taskId).catch(err => addLog({ method: 'GET', url: `/tasks/${target.dataset.taskId}`, ok: false, status: 'ERR', statusLabel: err.message, durationMs: 0 }));
+          break;
+        case 'cancel-task':
+          cancelTask(target.dataset.taskId).catch(err => addLog({ method: 'POST', url: `/tasks/${target.dataset.taskId}/cancel`, ok: false, status: 'ERR', statusLabel: err.message, durationMs: 0 }));
+          break;
+        case 'pick-task':
+          state.selectedTaskId = target.dataset.taskId;
+          renderMonitorTab();
+          break;
+        case 'show-result': {
+          const task = state.tasks.find(t => t.taskId === target.dataset.taskId);
+          if (task?.result) {
+            state.currentResult = {
+              taskId: task.taskId,
+              taskStatus: task.taskStatus,
+              requestHash: task.requestHash,
+              result: task.result
+            };
+            renderResultTab();
+            setActiveTab('resultTab');
+          }
+          break;
+        }
+        case 'select-sheet':
+          state.currentSheetIndex = Number(target.dataset.index) || 0;
+          renderResultTab();
+          break;
+        case 'zoom-in':
+          adjustCanvasZoom(1.15);
+          break;
+        case 'zoom-out':
+          adjustCanvasZoom(0.85);
+          break;
+        case 'zoom-reset':
+          state.canvasZoom = 1;
+          renderResultTab();
+          break;
+        case 'load-result-json':
+          loadResultFromTextarea();
+          break;
+        case 'load-sample-result':
+          loadSampleResult();
+          break;
+        case 'open-result-editor':
+          try {
+            openResultEditor();
+          } catch (err) {
+            addLog({ method: 'POST', url: '/result-editor/open', ok: false, status: 'ERR', statusLabel: err.message || String(err), durationMs: 0 });
+          }
+          break;
+        case 'load-testcase':
+          loadTestCase(target.dataset.ac);
+          break;
+        case 'run-testcase':
+          runTestCase(target.dataset.ac);
+          break;
+        case 'clear-logs':
+          clearLogs();
+          break;
+        case 'export-logs':
+          exportLogs();
+          break;
+        default:
+          break;
+      }
+    }
+
+    function adjustCanvasZoom(factor) {
+      state.canvasZoom = Math.max(0.5, Math.min(2.5, (state.canvasZoom || 1) * factor));
+      renderResultTab();
+    }
+
+    document.addEventListener('click', (ev) => {
+      const tab = ev.target.closest('.tab');
+      if (tab) {
+        setActiveTab(tab.dataset.tab);
+        return;
+      }
+      const target = ev.target.closest('[data-action]');
+      if (target) {
+        handleClick(target);
+        return;
+      }
+    });
+
+    document.addEventListener('input', (ev) => {
+      const target = ev.target;
+      if (target.matches('#requestJsonEditor')) {
+        state.requestJsonText = target.value;
+        state.jsonError = '';
+        try {
+          state.requestForm = normalizeRequestObject(JSON.parse(target.value));
+          saveState();
+        } catch (err) {
+          // Keep the last valid request cached until the JSON becomes valid again.
+        }
+      }
+    });
+
+    document.addEventListener('change', (ev) => {
+      onInputChange(ev.target);
+    });
+
+    document.addEventListener('focusout', () => {
+      window.setTimeout(() => {
+        flushPendingRequestTabRender();
+      }, 0);
+    });
+
+    document.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Enter' && ev.target.matches('#taskIdQuery')) {
+        ev.preventDefault();
+        queryTask(ev.target.value).catch(() => {});
+      }
+    });
+
+    document.getElementById('saveConfigBtn').addEventListener('click', () => {
+      state.config.baseUrl = normalizeBaseUrl(state.config.baseUrl);
+      saveConfig();
+      renderTopbar();
+      addLog({ method: 'POST', url: '/config/save', ok: true, status: 'OK', statusLabel: '配置已保存', durationMs: 0 });
+    });
+
+    document.getElementById('resetConfigBtn').addEventListener('click', () => {
+      state.config = { ...DEFAULT_CONFIG };
+      setTheme(state.config.theme);
+      saveConfig();
+      renderTopbar();
+      startPolling();
+      addLog({ method: 'POST', url: '/config/reset', ok: true, status: 'OK', statusLabel: '配置已恢复默认', durationMs: 0 });
+    });
+
+    document.getElementById('toggleLogBtn').addEventListener('click', () => {
+      state.logCollapsed = !state.logCollapsed;
+      renderLogs();
+    });
+    document.getElementById('clearLogsBtn').addEventListener('click', clearLogs);
+    document.getElementById('exportLogsBtn').addEventListener('click', exportLogs);
+    document.getElementById('logHeader').addEventListener('click', (ev) => {
+      if (ev.target.closest('button')) return;
+      state.logCollapsed = !state.logCollapsed;
+      renderLogs();
+    });
+
+    function init() {
+      setTheme(state.config.theme || 'dark');
+      renderTopbar();
+      renderAll();
+      startPolling();
+      if (state.currentResult) renderResultTab();
+      if (state.logCollapsed) renderLogs();
+      window.addEventListener('resize', () => {
+        if (state.selectedTab === 'resultTab') renderResultTab();
+      });
+      if (state.tasks.length && !state.selectedTaskId) state.selectedTaskId = state.tasks[0].taskId;
+      const initialTaskId = state.currentResult?.taskId || SAMPLE_REQUEST.taskId || state.selectedTaskId || state.tasks[0]?.taskId;
+      if (initialTaskId) {
+        loadLiveResult(initialTaskId, { activateResultTab: true }).catch(() => {});
+      }
+    }
+
+    init();
+  </script>
+</body>
+</html>

@@ -1,0 +1,74 @@
+stages:
+    - build  
+    - uploadPack
+
+variables:  # set global variables
+    BUILD_DIR: build  # build path
+    BUILD_DIR_RELEASE: buildRelease  # release build path
+    INSTALL_DIR: install  # installation path
+    GIT_SUBMODULE_STRATEGY: recursive
+    CI_COMMIT_TAG: "v0.9"
+    PACKAGE_NAME: "Nest_Server"
+    GITLAB_HOST: "gitlab.zicus.cn"
+    REPO_PATH: "RollCutter/Infra/DataStruct.git"
+
+build-job:
+    stage: build  # define the stage that the job belonging to
+    tags:
+        - rollCutterBuild_v1  # set which gitlab runner will run the build job 
+    before_script:
+        - $env:GIT_SSH_COMMAND = 'ssh -o StrictHostKeyChecking=no'
+        - git config --global http.sslVerify false
+        - echo "before_script done"
+
+    script:  # the build script running on the runner
+        - echo "Start Compiling the code..."
+        - echo "[debug] - start" 
+        - powershell -Command 'cmake -S . -B $env:BUILD_DIR -DBUILD_TEST=OFF -DURL_DS=http://oauth2:${env:DS_TOKEN_NEW}@${env:GITLAB_HOST}/${env:REPO_PATH}' 
+        - powershell -Command 'cmake --build $env:BUILD_DIR --config Debug -- /m'  
+        - powershell -Command 'cmake --install $env:BUILD_DIR --prefix $env:INSTALL_DIR --config Debug'  
+        - echo "CMake build directory:$env:BUILD_DIR"  
+        - echo "CMake install directory:$env:INSTALL_DIR" 
+        - powershell -Command 'Copy-Item -Path "${env:INSTALL_DIR}\*" -Destination "$env:HYBRIDCAM_LIB_DIR" -Recurse -Force'
+        - echo "[debug] done"
+        - echo "[release] start" 
+        - powershell -Command 'cmake -S . -B $env:BUILD_DIR_RELEASE -DBUILD_TEST=OFF -DURL_DS=http://oauth2:${env:DS_TOKEN_NEW}@${env:GITLAB_HOST}/${env:REPO_PATH}' 
+        - powershell -Command 'cmake --build $env:BUILD_DIR_RELEASE --config Release -- /m'  
+        - powershell -Command 'cmake --install $env:BUILD_DIR_RELEASE --prefix $env:INSTALL_DIR --config Release'  
+        - echo "CMake build directory:${env:BUILD_DIR_RELEASE}"  
+        - echo "CMake install directory:${env:INSTALL_DIR}" 
+        - echo "[release] done"
+        - powershell -Command 'Copy-Item -Path "${env:INSTALL_DIR}\*" -Destination "$env:HYBRIDCAM_LIB_DIR" -Recurse -Force' 
+        - echo "Compiling complete."  
+    artifacts:
+        when: on_success 
+        paths:
+            - $INSTALL_DIR # the things to upload
+        expire_in: 1 week
+    # only:
+    #     - main  # only run on main
+
+
+uploadPack-job:
+  stage: uploadPack        
+  tags:
+    - rollCutterBuild_v1  
+  script:
+    - |
+        $apiUrl = $($env:CI_API_V4_URL)   
+        $ProjectId = $($env:CI_PROJECT_ID)  
+        $AccessToken = $($env:CI_JOB_TOKEN)   
+        $commitTag = $($env:CI_COMMIT_TAG)  
+        $filename = "$($env:PACKAGE_NAME).zip"
+        Write-Host "CI_API_V4_URL is: $($apiUrl)"
+        Write-Host "ProjectId is: $($ProjectId)"
+        Write-Host "AccessToken: $($AccessToken)"
+        Write-Host "commitTag: $($commitTag)"
+        Write-Host "PACKAGE_NAME: $($env:PACKAGE_NAME)"
+        Write-Host "filename: $($filename)"
+        & postProc_up.exe  $env:INSTALL_DIR $env:INSTALL_DIR $apiUrl $ProjectId $AccessToken $commitTag $($filename)
+        $uploadUrl = "$($apiUrl)/projects/$($ProjectId)/packages/generic/$($env:PACKAGE_NAME)/$($commitTag)/$($filename)"
+        Write-Host "Uploading file to $($uploadUrl)"
+        Invoke-RestMethod -Headers @{ "JOB-TOKEN"="$($AccessToken)" } -InFile $($filename) -uri $($uploadUrl) -Method put
+        
+

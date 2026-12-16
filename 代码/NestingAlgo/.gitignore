@@ -1,0 +1,37 @@
+/build/*
+/out/*
+/thirdparty/*
+/.vs/*
+/.vscode/*
+CMakePresets.json
+gen-spec-code-framework/
+/src/3rd/SVGnest-master/
+/src/3rd/libnest2d
+/src/3rd/zlib-1.3.2
+logs/
+/dxf/url.txt
+release*
+__pycache__
+spdlog-1.17.0
+build_*
+_installer_test
+result_file_uploads
+manifest.jsonl
+# Claude Code
+.claude/
+CLAUDE.md
+# Codex
+.codex/
+AGENTS.md
+dxf/temp
+stress_results
+NestingAlgoMain.zip
+.file_key_map.json
+.upload_batches.json
+
+res/
+dxf/
+wiki/
+.janusX/
+.hybrid/
+.mcp.json

@@ -1,0 +1,15 @@
+[Unit]
+Description=NestingAlgo Daemon
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/nestingalgo/bin
+ExecStart=/opt/nestingalgo/bin/nesting_daemon --config /opt/nestingalgo/daemon/daemon.json
+Restart=always
+RestartSec=5
+KillSignal=SIGTERM
+TimeoutStopSec=30
+
+[Install]
+WantedBy=multi-user.target

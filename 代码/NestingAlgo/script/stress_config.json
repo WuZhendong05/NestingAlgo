@@ -1,0 +1,32 @@
+{
+    "_说明": "套料算法压力测试配置文件",
+    "apiBase": "http://10.66.50.34:8080",
+    "apiKey": "",
+    "batchSize": 5,
+    "taskTimeout": 300,
+    "batchMaxWait": 600,
+    "batchInterval": 1.0,
+    "pollInterval": 2.0,
+    "resultsDir": "script/stress_results",
+    "maxFilesPerTask": 15,
+    "fileKeys": [
+        "a09bd3ea8ed742edb48ddefc2e8603d7",
+        "c69199d6cea44166b9ffca08a102f939",
+        "539a1b54de0245da8fb9aedcc3476900",
+        "acd3d47e32ce4498b72f75a265604c52",
+        "6402d00629124509bc6fa0bc4eae0e59",
+        "2e7117f59d5d49c1990eaeb9886459d8",
+        "30a6d509bcf7490c94790fb40c78ba00",
+        "671069502fcf415983c2d007f9558fbb",
+        "416107db62194a4e87ce160ff3312af7",
+        "e1f910471d0a4cfd951472eee027fdf9",
+        "892202e130a54153b65c1df2a2a375d6",
+        "3693e4cd21c442df9198c76ee56c7849",
+        "5d0822c5d83141c284815dcc2299a0ea",
+        "e6e376db4b8c4702945ace5730e21c7a",
+        "884f1758c9ad474b8c7ce13a87f90416",
+        "ef5cbf9e91a440aaaae50dd1e8609194",
+        "5b92350c91d34e57aada2629cdc1049d",
+        "5d1af978e9ea448aaaccb1ce10621029"
+    ]
+}
