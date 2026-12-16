@@ -233,13 +233,14 @@ void append_reflex_pocket_anchors(
         // tight interlock BLs like (reflexX, sheetBottom) and (sheetLeft, reflexY)
         // appear in the cartesian product. Do NOT push bisector/slide offsets
         // here — those are floating-point-dense and caused axis explosion.
+        const double axisGap = safeGap > 0.0 ? safeGap : 2e-3;
         if (reflexXAxis != nullptr) {
             reflexXAxis->push_back(curr.x);
-            reflexXAxis->push_back(curr.x + safeGap);
+            reflexXAxis->push_back(curr.x + axisGap);
         }
         if (reflexYAxis != nullptr) {
             reflexYAxis->push_back(curr.y);
-            reflexYAxis->push_back(curr.y + safeGap);
+            reflexYAxis->push_back(curr.y + axisGap);
         }
 
         double bisectorX = toPrevX + toNextX;

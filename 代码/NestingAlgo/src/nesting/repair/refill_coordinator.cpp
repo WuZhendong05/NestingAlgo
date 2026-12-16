@@ -291,14 +291,27 @@ PlacementPlan place_best_variant(
 
         const auto elapsedMs = elapsed_ms_since(variantSearchStartedAt);
         const auto bestScore = score_plan(context, bestPlan);
-        if (variantIndex + 1 < variants.size() &&
+        double minSpecArea = std::numeric_limits<double>::infinity();
+        for (const auto &spec : context.sheetSpecs) {
+            const double area = std::max(0.0, spec.width * spec.height);
+            if (area > 0.0 && area < minSpecArea) {
+                minSpecArea = area;
+            }
+        }
+        const bool reachedSingleMinSheetLowerBound =
             is_complete_success_plan(context, bestScore) &&
-            elapsedMs >= completeVariantBudgetMs) {
+            bestScore.sheetCount == 1 &&
+            std::isfinite(minSpecArea) &&
+            bestScore.sheetArea <= minSpecArea + kScoreEpsilon;
+        if (variantIndex + 1 < variants.size() &&
+            (reachedSingleMinSheetLowerBound ||
+             (is_complete_success_plan(context, bestScore) &&
+              elapsedMs >= completeVariantBudgetMs))) {
             common::log_json(common::logger_or_default("nesting"), spdlog::level::info,
                 {"msg", common::json_string("refill_variant_search_cutoff")},
                 {"taskId", common::json_string(context.taskId)},
                 {"round", common::json_value(iteration + 1)},
-                {"reason", common::json_string("complete_plan_time_budget")},
+                {"reason", common::json_string(reachedSingleMinSheetLowerBound ? "single_min_sheet_lower_bound" : "complete_plan_time_budget")},
                 {"evaluatedVariantCount", common::json_value(evaluatedVariantCount)},
                 {"variantCount", common::json_value(variants.size())},
                 {"selectedVariant", common::json_value(bestVariantIndex)},

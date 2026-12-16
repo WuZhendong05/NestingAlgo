@@ -38,11 +38,10 @@ add_library(nesting_lib
     geometry/svgnest_preprocessor.cpp
     solver/pixel_rasterizer.cpp
     solver/sa_orchestrator.cpp
-    solver/physics_compactor.cpp
 )
 set_target_properties(nesting_lib PROPERTIES ARCHIVE_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/lib/$<CONFIG>")
 target_include_directories(nesting_lib PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
-target_link_libraries(nesting_lib PRIVATE svgnest_cpp_migrated_lib nesting_libnest2d_dep)
+target_link_libraries(nesting_lib PRIVATE svgnest_cpp_migrated_lib)
 target_link_libraries(nesting_lib PRIVATE nesting_3rd_headers spdlog::spdlog_header_only)
 if(MSVC)
     target_compile_options(nesting_lib PRIVATE /FS $<$<CONFIG:Debug>:/Z7> $<$<CONFIG:RelWithDebInfo>:/Z7>)

@@ -781,45 +781,17 @@ bool violates_tail_sheet_budget(
     }
     const std::size_t tailSheetIndex = projectedSheetCount - 1;
 
-    common::log_json(common::logger_or_default("nesting"), spdlog::level::debug,
-        {"msg", common::json_string("DEBUG_BUDGET_START")},
-        {"sheetsSize", common::json_value(sheets.size())},
-        {"createNewSheet", common::json_value(candidate.createNewSheet)},
-        {"projectedSheetCount", common::json_value(projectedSheetCount)},
-        {"tailSheetIndex", common::json_value(tailSheetIndex)},
-        {"instId", common::json_string(instance.instanceId)},
-        {"remainingUnplacedAreaAfter", common::json_value(candidate.remainingUnplacedAreaAfter)});
-
     for (std::size_t index = 0; index < sheets.size(); ++index) {
         const bool targetExistingSheet = !candidate.createNewSheet && index == candidate.sheetIndex;
         const bool isUnder = inevitably_under_threshold(context, sheets[index], targetExistingSheet ? instance.outerArea : 0.0, candidate.remainingUnplacedAreaAfter);
-        common::log_json(common::logger_or_default("nesting"), spdlog::level::debug,
-            {"msg", common::json_string("DEBUG_BUDGET_LOOP")},
-            {"index", common::json_value(index)},
-            {"grossAreaUsed", common::json_value(sheets[index].grossAreaUsed)},
-            {"extra", common::json_value(targetExistingSheet ? instance.outerArea : 0.0)},
-            {"isUnder", common::json_value(isUnder)},
-            {"isNotTail", common::json_value(index != tailSheetIndex)});
-        if (isUnder) {
-            if (index != tailSheetIndex) {
-                common::log_json(common::logger_or_default("nesting"), spdlog::level::debug,
-                    {"msg", common::json_string("DEBUG_BUDGET_VIOLATED_EXISTING")},
-                    {"index", common::json_value(index)});
-                return true;
-            }
+        if (isUnder && index != tailSheetIndex) {
+            return true;
         }
     }
 
     if (candidate.createNewSheet) {
         const bool isUnder = inevitably_under_threshold(context, candidateSheet, instance.outerArea, candidate.remainingUnplacedAreaAfter);
-        common::log_json(common::logger_or_default("nesting"), spdlog::level::debug,
-            {"msg", common::json_string("DEBUG_BUDGET_NEW")},
-            {"isUnder", common::json_value(isUnder)});
         if (isUnder) {
-            common::log_json(common::logger_or_default("nesting"), spdlog::level::debug,
-                {"msg", common::json_string("DEBUG_BUDGET_NEW_UNDER")},
-                {"sheetsSize", common::json_value(sheets.size())},
-                {"tailSheetIndex", common::json_value(tailSheetIndex)});
             return sheets.size() != tailSheetIndex;
         }
     }
@@ -3127,38 +3099,6 @@ std::size_t consolidate_later_parts_to_earlier_sheets(
     return moved;
 }
 
-// Pre-tighten path kept as a no-op call site; real consolidation runs after BL tighten.
-std::size_t backfill_to_earlier_sheets(
-    TaskContext &context,
-    PlacementPlan &plan,
-    const std::unordered_map<std::string, PartInstance> &instancesById,
-    NfpCacheManager &cache,
-    const LibNest2dEngine &libnestEngine,
-    ThreadPool *threadPool) {
-    (void)context;
-    (void)plan;
-    (void)instancesById;
-    (void)cache;
-    (void)libnestEngine;
-    (void)threadPool;
-    return 0;
-}
-
-// Disabled: bumping removes settled placements and requeues them, which breaks
-// area-order stability and same-morder co-location on a sheet.
-std::optional<PlacementCandidate> try_bump_larger_to_fit_small(
-    TaskContext & /*context*/,
-    PlacementPlan & /*plan*/,
-    const PartInstance & /*instance*/,
-    double /*remainingUnplacedAreaAfter*/,
-    std::deque<PartInstance> & /*remaining*/,
-    double & /*remainingOuterArea*/,
-    const std::unordered_map<std::string, PartInstance> & /*instancesById*/,
-    NfpCacheManager & /*cache*/,
-    CandidateSearchDiagnostics * /*diagnostics*/) {
-    return std::nullopt;
-}
-
 void log_new_sheet_spec_selection(
     const TaskContext &context,
     const std::vector<SheetRuntime> &sheets,
@@ -4628,7 +4568,8 @@ double find_min_pair_offset(
 
 std::vector<PairTile> compute_pair_tile_candidates(
     const TaskContext &context,
-    const PartInstance &instance) {
+    const PartInstance &instance,
+    double minSafeGap) {
     const auto contourIt = context.contourRecords.find(instance.contour_id);
     if (contourIt == context.contourRecords.end()) {
         common::log_json(common::logger_or_default("nesting"), spdlog::level::info,
@@ -4672,7 +4613,7 @@ std::vector<PairTile> compute_pair_tile_candidates(
         {90.0, 90.0},
     }};
 
-    const double minSafeGap = context.partGap;
+    minSafeGap = std::max(0.0, minSafeGap);
 
     std::unordered_map<int, std::tuple<ContourLoops, double, double>> rotationCache;
     auto loops_for = [&](double rot) -> const std::tuple<ContourLoops, double, double> & {
@@ -4901,32 +4842,35 @@ std::optional<PlacementPlan> try_place_with_pair_tiles(
             {"reason", common::json_string("guard_contour_mismatch")});
         return std::nullopt;
     }
-    const auto pairTileCandidates = compute_pair_tile_candidates(context, parts.front());
-    if (pairTileCandidates.empty()) {
-        common::log_json(common::logger_or_default("nesting"), spdlog::level::info,
-            {"msg", common::json_string("placement_pair_tile_path_skipped")},
-            {"taskId", common::json_string(context.taskId)},
-            {"reason", common::json_string("compute_best_pair_tile_returned_none")},
-            {"contourId", common::json_string(parts.front().contour_id)});
-        return std::nullopt;
-    }
-
     const std::size_t pairsNeeded = parts.size() / 2;
 
     struct SpecChoice {
-        std::size_t tileIndex = 0;
+        PairTile tile;
         std::size_t specIndex = 0;
         std::size_t sheetCount = 0;
         std::size_t pairsPerSheet = 0;
         double totalArea = std::numeric_limits<double>::infinity();
         double interTileGap = 0.0;
     };
+    std::unordered_map<long long, std::vector<PairTile>> tileCandidatesByGap;
+    bool anyTileComputed = false;
     std::optional<SpecChoice> best;
-    for (std::size_t tileIdx = 0; tileIdx < pairTileCandidates.size(); ++tileIdx) {
-        const auto &tile = pairTileCandidates[tileIdx];
-        for (std::size_t specIndex = 0; specIndex < context.sheetSpecs.size(); ++specIndex) {
-            const auto &spec = context.sheetSpecs[specIndex];
-            const double interTileGap = effective_part_gap(spec, context.partGap);
+    for (std::size_t specIndex = 0; specIndex < context.sheetSpecs.size(); ++specIndex) {
+        const auto &spec = context.sheetSpecs[specIndex];
+        const double interTileGap = effective_part_gap(spec, context.partGap);
+        const long long gapKey = static_cast<long long>(std::llround(interTileGap * 1000.0));
+        auto cacheIt = tileCandidatesByGap.find(gapKey);
+        if (cacheIt == tileCandidatesByGap.end()) {
+            cacheIt = tileCandidatesByGap.emplace(
+                gapKey,
+                compute_pair_tile_candidates(context, parts.front(), interTileGap)).first;
+        }
+        const auto &pairTileCandidates = cacheIt->second;
+        if (pairTileCandidates.empty()) {
+            continue;
+        }
+        anyTileComputed = true;
+        for (const auto &tile : pairTileCandidates) {
             const auto pairsPerSheet = pair_tile_grid_capacity(context, spec, tile, interTileGap);
             if (pairsPerSheet == 0) {
                 continue;
@@ -4935,14 +4879,22 @@ std::optional<PlacementPlan> try_place_with_pair_tiles(
             const double totalArea = static_cast<double>(sheetCount) * sheet_area(spec);
             if (!best.has_value() || totalArea < best->totalArea - kEpsilon ||
                 (std::abs(totalArea - best->totalArea) <= kEpsilon && sheetCount < best->sheetCount)) {
-                best = SpecChoice{tileIdx, specIndex, sheetCount, pairsPerSheet, totalArea, interTileGap};
+                best = SpecChoice{tile, specIndex, sheetCount, pairsPerSheet, totalArea, interTileGap};
             }
         }
+    }
+    if (!anyTileComputed) {
+        common::log_json(common::logger_or_default("nesting"), spdlog::level::info,
+            {"msg", common::json_string("placement_pair_tile_path_skipped")},
+            {"taskId", common::json_string(context.taskId)},
+            {"reason", common::json_string("compute_best_pair_tile_returned_none")},
+            {"contourId", common::json_string(parts.front().contour_id)});
+        return std::nullopt;
     }
     if (!best.has_value()) {
         return std::nullopt;
     }
-    const auto &pairTile = pairTileCandidates[best->tileIndex];
+    const auto &pairTile = best->tile;
 
     const auto &instance = parts.front();
     const double singleBboxArea = std::max(0.0, instance.bboxWidth * instance.bboxHeight);
@@ -5131,32 +5083,41 @@ std::optional<MixedPairTileSeedResult> try_seed_mixed_pair_tiles(
             continue;
         }
 
-        const auto pairTileCandidates = compute_pair_tile_candidates(context, representative);
-        if (pairTileCandidates.empty()) {
-            continue;
-        }
-
         const double singleBboxArea = std::max(0.0, representative.bboxWidth * representative.bboxHeight);
         const std::size_t pairCount = selectedCount / 2;
+        std::unordered_map<long long, std::vector<PairTile>> tileCandidatesByGap;
 
-        for (const auto &tile : pairTileCandidates) {
-            const double pairBboxArea = tile.width * tile.height;
-            if (singleBboxArea > 0.0 && pairBboxArea > (2.0 * singleBboxArea) * 0.95) {
+        for (const auto &spec : context.sheetSpecs) {
+            const double interTileGap = effective_part_gap(spec, context.partGap);
+            const long long gapKey = static_cast<long long>(std::llround(interTileGap * 1000.0));
+            auto cacheIt = tileCandidatesByGap.find(gapKey);
+            if (cacheIt == tileCandidatesByGap.end()) {
+                cacheIt = tileCandidatesByGap.emplace(
+                    gapKey,
+                    compute_pair_tile_candidates(context, representative, interTileGap)).first;
+            }
+            const auto &pairTileCandidates = cacheIt->second;
+            if (pairTileCandidates.empty()) {
                 continue;
             }
-            const double benefitArea = std::max(0.0, (2.0 * singleBboxArea - pairBboxArea) * static_cast<double>(pairCount));
-            if (benefitArea <= kEpsilon) {
+
+            const double area = sheet_area(spec);
+            if (area <= 0.0 || grossArea > area + kEpsilon) {
                 continue;
             }
 
-            for (const auto &spec : context.sheetSpecs) {
-                const double interTileGap = effective_part_gap(spec, context.partGap);
-                const auto pairsPerSheet = pair_tile_grid_capacity(context, spec, tile, interTileGap);
-                if (pairsPerSheet < pairCount) {
+            for (const auto &tile : pairTileCandidates) {
+                const double pairBboxArea = tile.width * tile.height;
+                if (singleBboxArea > 0.0 && pairBboxArea > (2.0 * singleBboxArea) * 0.95) {
                     continue;
                 }
-                const double area = sheet_area(spec);
-                if (area <= 0.0 || grossArea > area + kEpsilon) {
+                const double benefitArea = std::max(0.0, (2.0 * singleBboxArea - pairBboxArea) * static_cast<double>(pairCount));
+                if (benefitArea <= kEpsilon) {
+                    continue;
+                }
+
+                const auto pairsPerSheet = pair_tile_grid_capacity(context, spec, tile, interTileGap);
+                if (pairsPerSheet < pairCount) {
                     continue;
                 }
                 const auto columns = pair_tile_column_count(context, spec, tile, interTileGap);
@@ -5868,11 +5829,6 @@ PlacementPlan place_parts_heuristic(
     std::size_t sparseMerged = 0;
     {
     ScopedStrategyTimer postPassTimer(timingDetail == nullptr ? nullptr : &timingDetail->postPass);
-    {
-        ScopedStrategyTimer backfillTimer(timingDetail == nullptr ? nullptr : &timingDetail->backfill);
-        backfill_to_earlier_sheets(
-            context, plan, instancesById, cache, libnestEngine, parallelPool.get());
-    }
 
     // Snap every sheet to the margin corner (relative gaps unchanged).
     {

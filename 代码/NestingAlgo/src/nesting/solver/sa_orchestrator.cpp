@@ -1,6 +1,5 @@
 #include "sa_orchestrator.h"
 #include "placement_engine.h"
-#include "physics_compactor.h"
 
 #include "../../common/logging.h"
 
@@ -195,9 +194,14 @@ ProxyScore evaluate_proxy_order(
     constexpr double kUnplacedPenalty = 1e9;
     constexpr double kSheetPenalty = 1e6;
 
-    const double gap = std::max(0.0, context.partGap);
     std::vector<ProxySheet> sheets;
     ProxyScore score;
+    auto gap_for_sheet = [&](const ProxySheet &sheet) -> double {
+        if (sheet.spec != nullptr) {
+            return effective_part_gap(*sheet.spec, context.partGap);
+        }
+        return std::max(0.0, context.partGap);
+    };
 
     for (const auto index : order) {
         if (index >= instances.size()) {
@@ -207,7 +211,7 @@ ProxyScore evaluate_proxy_order(
         std::optional<ShelfCandidate> best;
         std::size_t bestSheetIndex = 0;
         for (std::size_t sheetIndex = 0; sheetIndex < sheets.size(); ++sheetIndex) {
-            auto candidate = find_proxy_slot(sheets[sheetIndex], part, gap);
+            auto candidate = find_proxy_slot(sheets[sheetIndex], part, gap_for_sheet(sheets[sheetIndex]));
             if (!candidate.has_value()) {
                 continue;
             }
@@ -218,7 +222,7 @@ ProxyScore evaluate_proxy_order(
             }
         }
         if (best.has_value()) {
-            apply_proxy_slot(sheets[bestSheetIndex], *best, part, gap);
+            apply_proxy_slot(sheets[bestSheetIndex], *best, part, gap_for_sheet(sheets[bestSheetIndex]));
             continue;
         }
 
@@ -227,12 +231,13 @@ ProxyScore evaluate_proxy_order(
             ++score.unplacedCount;
             continue;
         }
-        auto firstSlot = find_proxy_slot(*newSheet, part, gap);
+        const double newSheetGap = gap_for_sheet(*newSheet);
+        auto firstSlot = find_proxy_slot(*newSheet, part, newSheetGap);
         if (!firstSlot.has_value()) {
             ++score.unplacedCount;
             continue;
         }
-        apply_proxy_slot(*newSheet, *firstSlot, part, gap);
+        apply_proxy_slot(*newSheet, *firstSlot, part, newSheetGap);
         sheets.push_back(std::move(*newSheet));
     }
 
@@ -407,10 +412,6 @@ PlacementPlan SaOrchestrator::run(
             bestEnergy = candidateEnergy;
             bestPlan = std::move(candidatePlan);
         }
-    }
-
-    if (cfg_.enableCompaction && !bestPlan.sheets.empty()) {
-        compact(bestPlan, context);
     }
 
     const auto totalDuration = std::chrono::duration<double>(

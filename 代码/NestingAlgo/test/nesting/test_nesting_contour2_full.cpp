@@ -56,6 +56,7 @@ TaskContext build_context(
     }
     TaskContext context = build_task_context(std::move(request), std::move(orderContourMap), {});
     context.requestHash = "hash-" + context.taskId;
+    context.contourCacheDir = (std::filesystem::temp_directory_path() / "NestingAlgo" / "contour_cache").string();
     return context;
 }
 

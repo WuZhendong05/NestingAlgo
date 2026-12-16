@@ -308,6 +308,17 @@ namespace projection
     result.trimmingApplied = trimmingApplied ? 1 : 0;
     result.nestingDuration = nestingDurationSeconds;
     result.partGap         = context.partGap;
+    bool partGapResolved   = false;
+    for (const auto& sheet : plan.sheets) {
+      if (!sheet.placements.empty()) {
+        result.partGap  = effective_part_gap(sheet.spec, context.partGap);
+        partGapResolved = true;
+        break;
+      }
+    }
+    if (!partGapResolved && !context.sheetSpecs.empty()) {
+      result.partGap = effective_part_gap(context.sheetSpecs.front(), context.partGap);
+    }
 
     for (const auto& order : context.orderContexts) {
       result.totalPartsInput += static_cast<std::size_t>(std::max(order.quantity, 0));
