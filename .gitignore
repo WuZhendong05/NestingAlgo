@@ -1,0 +1,15 @@
+# Local production drawings, sample requests, and benchmark datasets
+dxf/
+benchmark_data/
+benchmark_reports/
+
+# Local build outputs & logs
+build/
+logs/
+*.log
+
+# Local temp / OS / editor files
+.DS_Store
+Thumbs.db
+*.tmp
+*.bak
