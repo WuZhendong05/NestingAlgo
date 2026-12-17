@@ -49,6 +49,30 @@ void append_unique_tools(std::vector<std::string> &target, const std::vector<std
     }
 }
 
+std::vector<std::string> merge_sorted_unique_tools(
+    const std::vector<std::string> &front,
+    const std::vector<std::string> &back) {
+    std::vector<std::string> merged;
+    merged.reserve(front.size() + back.size());
+    merged.insert(merged.end(), front.begin(), front.end());
+    merged.insert(merged.end(), back.begin(), back.end());
+    std::sort(merged.begin(), merged.end());
+    merged.erase(std::unique(merged.begin(), merged.end()), merged.end());
+    return merged;
+}
+
+std::string build_item_group_key(const std::string &contourId, const std::vector<std::string> &mergedTools) {
+    std::string key = contourId;
+    key.push_back('\x1f');
+    for (std::size_t i = 0; i < mergedTools.size(); ++i) {
+        if (i > 0) {
+            key.push_back('\x1e');
+        }
+        key += mergedTools[i];
+    }
+    return key;
+}
+
 std::pair<double, double> compute_rotated_outer_dims(
     const ContourGeometry &geometry,
     double rotationDeg) {
@@ -241,6 +265,7 @@ PlacementPlan JaguaRepairStrategyAdapter::run(
     req["trimmingGap"] = context.trimmingGap;
     req["trimmingMinWidth"] = context.trimmingMinWidth;
     req["trimmingMinLength"] = context.trimmingMinLength;
+    req["maxToolMerge"] = context.maxToolMerge;
 
     nlohmann::ordered_json sheetsJson = nlohmann::ordered_json::array();
     for (std::size_t i = 0; i < context.sheetSpecs.size(); ++i) {
@@ -260,26 +285,39 @@ PlacementPlan JaguaRepairStrategyAdapter::run(
     }
     req["sheets"] = std::move(sheetsJson);
 
-    // Group instances by contour_id while preserving deterministic order
+    // Group instances by (contour_id, mergedTools) while preserving deterministic order
+    struct ItemGroup {
+        std::string contourId;
+        std::vector<std::string> instanceIds;
+        std::vector<std::string> tools;
+        double outerArea = 0.0;
+        int symmetryFold = 1;
+    };
     std::unordered_map<std::string, const PartInstance *> instanceById;
-    std::vector<std::string> contourOrder;
-    std::unordered_map<std::string, std::vector<std::string>> contourInstances;
-    std::unordered_map<std::string, double> contourArea;
-    std::unordered_map<std::string, int> contourSymmetry;
+    std::vector<std::string> groupOrder;
+    std::unordered_map<std::string, ItemGroup> groups;
 
     for (const auto &inst : instances) {
         instanceById[inst.instanceId] = &inst;
-        auto it = contourInstances.find(inst.contour_id);
-        if (it == contourInstances.end()) {
-            contourOrder.push_back(inst.contour_id);
-            contourArea[inst.contour_id] = inst.outerArea;
-            contourSymmetry[inst.contour_id] = inst.symmetryFold;
+        auto mergedTools = merge_sorted_unique_tools(inst.frontToolList, inst.backToolList);
+        const std::string gkey = build_item_group_key(inst.contour_id, mergedTools);
+        auto it = groups.find(gkey);
+        if (it == groups.end()) {
+            groupOrder.push_back(gkey);
+            ItemGroup grp;
+            grp.contourId = inst.contour_id;
+            grp.tools = std::move(mergedTools);
+            grp.outerArea = inst.outerArea;
+            grp.symmetryFold = inst.symmetryFold;
+            it = groups.emplace(gkey, std::move(grp)).first;
         }
-        contourInstances[inst.contour_id].push_back(inst.instanceId);
+        it->second.instanceIds.push_back(inst.instanceId);
     }
 
     nlohmann::ordered_json itemsJson = nlohmann::ordered_json::array();
-    for (const auto &cid : contourOrder) {
+    for (const auto &gkey : groupOrder) {
+        const auto &grp = groups.at(gkey);
+        const std::string &cid = grp.contourId;
         const auto cit = context.contourRecords.find(cid);
         if (cit == context.contourRecords.end()) {
             if (fallbackToLegacy_) {
@@ -298,17 +336,18 @@ PlacementPlan JaguaRepairStrategyAdapter::run(
         for (const auto &pt : *outerLoop) {
             polyJson.push_back(nlohmann::ordered_json::array({pt.x, pt.y}));
         }
-        const auto rots = enumerate_rotations(context, contourSymmetry[cid]);
+        const auto rots = enumerate_rotations(context, grp.symmetryFold);
         nlohmann::ordered_json rotsJson = nlohmann::ordered_json::array();
         for (const double r : rots) {
             rotsJson.push_back(r);
         }
         itemsJson.push_back({
             {"contourId", cid},
-            {"instanceIds", contourInstances[cid]},
+            {"instanceIds", grp.instanceIds},
             {"outerPolygon", std::move(polyJson)},
             {"allowedRotations", std::move(rotsJson)},
-            {"outerArea", contourArea[cid]},
+            {"outerArea", grp.outerArea},
+            {"tools", grp.tools},
         });
     }
     req["items"] = std::move(itemsJson);

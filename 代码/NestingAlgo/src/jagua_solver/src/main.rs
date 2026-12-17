@@ -12,6 +12,7 @@ use rand::rngs::StdRng;
 use rand::seq::SliceRandom;
 use rand::{Rng, SeedableRng};
 use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
 use std::env;
 use std::f32::consts::PI;
 use std::fs;
@@ -44,12 +45,18 @@ struct SolverRequest {
     trimming_min_width: f64,
     #[serde(default)]
     trimming_min_length: f64,
+    #[serde(default = "default_max_tool_merge")]
+    max_tool_merge: usize,
     sheets: Vec<SheetInput>,
     items: Vec<ItemInput>,
 }
 
 fn default_time_budget_ms() -> u64 {
     2500
+}
+
+fn default_max_tool_merge() -> usize {
+    24
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -78,6 +85,8 @@ struct ItemInput {
     allowed_rotations: Vec<f64>,
     #[serde(default)]
     outer_area: f64,
+    #[serde(default)]
+    tools: Vec<String>,
 }
 
 fn default_rotations() -> Vec<f64> {
@@ -192,12 +201,168 @@ enum PlacementObjective {
     BottomLeft,
 }
 
+// ---------------------------------------------------------------------------
+// Fast Tool Bitmask (hard constraint: per-sheet unique tool count <= max_tool_merge)
+// ---------------------------------------------------------------------------
+
+#[derive(Clone, Default)]
+struct ToolMask {
+    lo: [u64; 4], // Inline fast path for up to 256 distinct tools (zero heap alloc)
+    extra: Vec<u64>,
+}
+
+impl ToolMask {
+    fn from_ids(ids: &[usize]) -> Self {
+        let mut mask = Self::default();
+        for &id in ids {
+            let word = id / 64;
+            let bit = 1u64 << (id % 64);
+            if word < 4 {
+                mask.lo[word] |= bit;
+            } else {
+                let extra_idx = word - 4;
+                if mask.extra.len() <= extra_idx {
+                    mask.extra.resize(extra_idx + 1, 0);
+                }
+                mask.extra[extra_idx] |= bit;
+            }
+        }
+        mask
+    }
+
+    #[inline]
+    fn clear(&mut self) {
+        self.lo = [0; 4];
+        self.extra.clear();
+    }
+
+    #[inline]
+    fn or_assign(&mut self, other: &Self) {
+        for i in 0..4 {
+            self.lo[i] |= other.lo[i];
+        }
+        if !other.extra.is_empty() {
+            if self.extra.len() < other.extra.len() {
+                self.extra.resize(other.extra.len(), 0);
+            }
+            for (a, &b) in self.extra.iter_mut().zip(other.extra.iter()) {
+                *a |= b;
+            }
+        }
+    }
+
+    #[inline]
+    fn union_count(&self, other: &Self) -> usize {
+        let mut total = 0u32;
+        for i in 0..4 {
+            total += (self.lo[i] | other.lo[i]).count_ones();
+        }
+        if !self.extra.is_empty() || !other.extra.is_empty() {
+            let max_len = self.extra.len().max(other.extra.len());
+            for i in 0..max_len {
+                let a = self.extra.get(i).copied().unwrap_or(0);
+                let b = other.extra.get(i).copied().unwrap_or(0);
+                total += (a | b).count_ones();
+            }
+        }
+        total as usize
+    }
+}
+
+struct SolverContext {
+    specs: Vec<PreparedSpec>,
+    specs_by_area_asc: Vec<usize>,
+    spec_full_areas: Vec<f64>,
+    spec_usable_areas: Vec<f64>,
+    // item_fits_spec[spec_pos][item_idx] == true iff item fits on empty sheet of spec_pos
+    item_fits_spec: Vec<Vec<bool>>,
+    item_tool_masks: Vec<ToolMask>,
+    max_tool_merge: usize,
+    has_tools: bool,
+}
+
+impl SolverContext {
+    fn build(specs: Vec<PreparedSpec>, req: &SolverRequest) -> Self {
+        let mut specs_by_area_asc: Vec<usize> = (0..specs.len()).collect();
+        let spec_full_areas: Vec<f64> = specs
+            .iter()
+            .map(|s| s.input.width * s.input.height)
+            .collect();
+        let spec_usable_areas: Vec<f64> = specs
+            .iter()
+            .map(|s| (s.usable_w as f64) * (s.usable_h as f64))
+            .collect();
+        specs_by_area_asc.sort_by(|&a, &b| {
+            spec_full_areas[a]
+                .partial_cmp(&spec_full_areas[b])
+                .unwrap_or(std::cmp::Ordering::Equal)
+        });
+
+        // Precompute geometric item-to-spec compatibility table
+        let mut item_fits_spec = Vec::with_capacity(specs.len());
+        for spec in &specs {
+            let empty_layout = Layout::new(spec.container.clone());
+            let half_sep = spec.sep_eff * 0.5;
+            let mut fits_vec = Vec::with_capacity(req.items.len());
+            for item_idx in 0..req.items.len() {
+                let item = &spec.items[item_idx];
+                let mut fits = false;
+                for rm in &spec.rot_meta[item_idx] {
+                    let min_tx = spec.usable_min_x - half_sep - rm.min_x;
+                    let max_tx = spec.usable_max_x + half_sep - rm.max_x;
+                    let min_ty = spec.usable_min_y - half_sep - rm.min_y;
+                    let max_ty = spec.usable_max_y + half_sep - rm.max_y;
+                    if min_tx <= max_tx + 1e-4 && min_ty <= max_ty + 1e-4 {
+                        let cx = 0.5 * (min_tx + max_tx);
+                        let cy = 0.5 * (min_ty + max_ty);
+                        if is_collision_free_at(&empty_layout, item, rm.rad, cx, cy, rm, spec) {
+                            fits = true;
+                            break;
+                        }
+                    }
+                }
+                fits_vec.push(fits);
+            }
+            item_fits_spec.push(fits_vec);
+        }
+
+        // Map unique tool names to dense bit IDs
+        let mut tool_id_map: HashMap<&str, usize> = HashMap::new();
+        let mut item_tool_masks = Vec::with_capacity(req.items.len());
+        let mut has_tools = false;
+        for it in &req.items {
+            let mut ids = Vec::with_capacity(it.tools.len());
+            for t in &it.tools {
+                let next_id = tool_id_map.len();
+                let id = *tool_id_map.entry(t.as_str()).or_insert(next_id);
+                ids.push(id);
+            }
+            if !ids.is_empty() {
+                has_tools = true;
+            }
+            item_tool_masks.push(ToolMask::from_ids(&ids));
+        }
+
+        Self {
+            specs,
+            specs_by_area_asc,
+            spec_full_areas,
+            spec_usable_areas,
+            item_fits_spec,
+            item_tool_masks,
+            max_tool_merge: req.max_tool_merge,
+            has_tools,
+        }
+    }
+}
+
 #[derive(Clone)]
 struct SheetState {
     spec_pos: usize, // index into prepared_specs
     layout: Layout,
     // Keep track of each placed item's (item_idx, pkey, rot_idx, world_bbox)
     entries: Vec<PlacedEntry>,
+    tool_mask: ToolMask,
 }
 
 #[derive(Clone, Copy)]
@@ -218,7 +383,16 @@ impl SheetState {
             spec_pos,
             layout: Layout::new(container),
             entries: Vec::new(),
+            tool_mask: ToolMask::default(),
         }
+    }
+
+    #[inline]
+    fn can_accept_tools(&self, item_idx: usize, ctx: &SolverContext) -> bool {
+        if !ctx.has_tools || ctx.max_tool_merge == 0 {
+            return true;
+        }
+        self.tool_mask.union_count(&ctx.item_tool_masks[item_idx]) <= ctx.max_tool_merge
     }
 
     fn bounds(&self) -> (f32, f32) {
@@ -235,7 +409,15 @@ impl SheetState {
         (max_x, max_y)
     }
 
-    fn add_entry(&mut self, item: &Arc<Item>, item_idx: usize, rot_idx: usize, d_transf: DTransformation, rm: &RotMeta) {
+    fn add_entry(
+        &mut self,
+        item: &Arc<Item>,
+        item_idx: usize,
+        rot_idx: usize,
+        d_transf: DTransformation,
+        rm: &RotMeta,
+        item_tool_mask: &ToolMask,
+    ) {
         let pk = self.layout.place_item(item, d_transf);
         let (tx, ty) = d_transf.translation();
         self.entries.push(PlacedEntry {
@@ -248,11 +430,16 @@ impl SheetState {
             bbox_max_x: rm.max_x + tx,
             bbox_max_y: rm.max_y + ty,
         });
+        self.tool_mask.or_assign(item_tool_mask);
     }
 
-    fn remove_entry_at(&mut self, idx: usize) -> PlacedEntry {
+    fn remove_entry_at(&mut self, idx: usize, item_tool_masks: &[ToolMask]) -> PlacedEntry {
         let entry = self.entries.swap_remove(idx);
         self.layout.remove_item(entry.pkey);
+        self.tool_mask.clear();
+        for e in &self.entries {
+            self.tool_mask.or_assign(&item_tool_masks[e.item_idx]);
+        }
         entry
     }
 }
@@ -450,11 +637,14 @@ fn is_collision_free_at(
 ) -> bool {
     // Quick bbox containment check in internal inflated coordinates
     // Deflated container bounds are [usable_min - sep/2, usable_max + sep/2]
+    // Use tiny 1e-3 epsilon so f32 rounding on exact min_tx/min_ty doesn't falsely reject;
+    // jagua-rs exact CDE check below still enforces strict container containment.
     let half_sep = spec.sep_eff * 0.5;
-    if rm.min_x + tx < spec.usable_min_x - half_sep
-        || rm.max_x + tx > spec.usable_max_x + half_sep
-        || rm.min_y + ty < spec.usable_min_y - half_sep
-        || rm.max_y + ty > spec.usable_max_y + half_sep
+    const BBOX_EPS: f32 = 1e-3;
+    if rm.min_x + tx < spec.usable_min_x - half_sep - BBOX_EPS
+        || rm.max_x + tx > spec.usable_max_x + half_sep + BBOX_EPS
+        || rm.min_y + ty < spec.usable_min_y - half_sep - BBOX_EPS
+        || rm.max_y + ty > spec.usable_max_y + half_sep + BBOX_EPS
     {
         return false;
     }
@@ -631,21 +821,34 @@ fn find_best_placement_on_sheet(
             continue;
         }
 
-        // Fast empty-sheet shortcut
+        // Fast empty-sheet shortcut (nudge slightly inward by 0.01mm to stay strictly inside CDE container)
         if sheet.entries.is_empty() {
-            if is_collision_free_at(&sheet.layout, item, rm.rad, min_tx, min_ty, rm, spec) {
+            let etx = (min_tx + 0.01).min(max_tx);
+            let ety = (min_ty + 0.01).min(max_ty);
+            let chosen = if is_collision_free_at(&sheet.layout, item, rm.rad, etx, ety, rm, spec) {
+                Some((etx, ety))
+            } else {
+                let cx = 0.5 * (min_tx + max_tx);
+                let cy = 0.5 * (min_ty + max_ty);
+                if is_collision_free_at(&sheet.layout, item, rm.rad, cx, cy, rm, spec) {
+                    Some(slide_compact(&sheet.layout, item, rm, spec, cx, cy, prefer_x_first))
+                } else {
+                    None
+                }
+            };
+            if let Some((ptx, pty)) = chosen {
                 let s = score_candidate(
-                    rm.min_x + min_tx,
-                    rm.min_y + min_ty,
-                    rm.max_x + min_tx,
-                    rm.max_y + min_ty,
+                    rm.min_x + ptx,
+                    rm.min_y + pty,
+                    rm.max_x + ptx,
+                    rm.max_y + pty,
                     cur_max_x,
                     cur_max_y,
                     spec,
                     objective,
                 );
                 if best.as_ref().map_or(true, |b| s < b.2) {
-                    best = Some((rot_idx, DTransformation::new(rm.rad, (min_tx, min_ty)), s));
+                    best = Some((rot_idx, DTransformation::new(rm.rad, (ptx, pty)), s));
                 }
             }
             continue;
@@ -816,10 +1019,226 @@ fn evaluate_solution(
     (cost, trimmed_total)
 }
 
+#[derive(Clone, Copy)]
+enum SheetOpenPolicy {
+    LargestFirst,
+    BestFitByArea,
+    SmallestFeasible,
+    MixedAdaptive,
+}
+
+/// Move the best candidate tail sheet to the last position so tail trimming and
+/// tail-sheet emptying target the most advantageous sheet.
+fn reorder_best_tail_sheet(sheets: &mut Vec<SheetState>, ctx: &SolverContext, req: &SolverRequest) {
+    if sheets.len() <= 1 {
+        return;
+    }
+    let mut best_tail_idx = sheets.len() - 1;
+    let mut best_key = (f64::NEG_INFINITY, f64::INFINITY, f64::INFINITY);
+    for (idx, s) in sheets.iter().enumerate() {
+        let full_area = ctx.spec_full_areas[s.spec_pos];
+        let trim_saving = if req.trimming == 1 {
+            (full_area - estimate_tail_trimmed_area(s, &ctx.specs[s.spec_pos], req)).max(0.0)
+        } else {
+            0.0
+        };
+        let part_area: f64 = s.entries.iter().map(|e| req.items[e.item_idx].outer_area).sum();
+        // Maximize trim_saving first; tie-break by smallest part_area, then smallest spec area
+        let better = trim_saving > best_key.0 + 1e-3
+            || ((trim_saving - best_key.0).abs() <= 1e-3
+                && (part_area < best_key.1 - 1e-3
+                    || ((part_area - best_key.1).abs() <= 1e-3 && full_area < best_key.2 - 1e-3)));
+        if better {
+            best_key = (trim_saving, part_area, full_area);
+            best_tail_idx = idx;
+        }
+    }
+    if best_tail_idx != sheets.len() - 1 {
+        let tail = sheets.remove(best_tail_idx);
+        sheets.push(tail);
+    }
+}
+
+/// Choose candidate spec order for opening a new sheet (zero-overhead fast path when 1 spec).
+fn choose_open_spec_order(
+    ctx: &SolverContext,
+    policy: SheetOpenPolicy,
+    item_idx: usize,
+    remaining_area: f64,
+    rng: &mut StdRng,
+    restricted_specs: Option<&[usize]>,
+) -> Vec<usize> {
+    let mut feasible: Vec<usize> = match restricted_specs {
+        Some(allowed) => allowed
+            .iter()
+            .copied()
+            .filter(|&sp| ctx.item_fits_spec[sp][item_idx])
+            .collect(),
+        None => ctx
+            .specs_by_area_asc
+            .iter()
+            .copied()
+            .filter(|&sp| ctx.item_fits_spec[sp][item_idx])
+            .collect(),
+    };
+
+    if feasible.is_empty() && restricted_specs.is_some() {
+        // Fallback to any geometrically compatible spec if item is too large for restricted set
+        feasible = ctx
+            .specs_by_area_asc
+            .iter()
+            .copied()
+            .filter(|&sp| ctx.item_fits_spec[sp][item_idx])
+            .collect();
+    }
+
+    if feasible.len() <= 1 {
+        return feasible;
+    }
+
+    // Ensure ascending order before applying policy
+    feasible.sort_by(|&a, &b| {
+        ctx.spec_full_areas[a]
+            .partial_cmp(&ctx.spec_full_areas[b])
+            .unwrap_or(std::cmp::Ordering::Equal)
+    });
+
+    let effective_policy = match policy {
+        SheetOpenPolicy::MixedAdaptive => {
+            let r: f64 = rng.gen();
+            if r < 0.40 {
+                SheetOpenPolicy::BestFitByArea
+            } else if r < 0.75 {
+                SheetOpenPolicy::SmallestFeasible
+            } else {
+                SheetOpenPolicy::MixedAdaptive
+            }
+        }
+        other => other,
+    };
+
+    match effective_policy {
+        SheetOpenPolicy::LargestFirst => {
+            feasible.reverse();
+            feasible
+        }
+        SheetOpenPolicy::SmallestFeasible => feasible,
+        SheetOpenPolicy::BestFitByArea => {
+            let target_area = (remaining_area / 0.52).max(1.0);
+            if let Some(pos) = feasible.iter().position(|&sp| ctx.spec_full_areas[sp] >= target_area) {
+                let chosen = feasible.remove(pos);
+                let mut ordered = Vec::with_capacity(feasible.len() + 1);
+                ordered.push(chosen);
+                // Fallback: try larger specs next, then smaller
+                for &sp in feasible.iter().skip(pos) {
+                    ordered.push(sp);
+                }
+                for &sp in feasible.iter().take(pos).rev() {
+                    ordered.push(sp);
+                }
+                ordered
+            } else {
+                feasible.reverse();
+                feasible
+            }
+        }
+        SheetOpenPolicy::MixedAdaptive => {
+            feasible.shuffle(rng);
+            feasible
+        }
+    }
+}
+
+/// Try downsizing every sheet to the smallest strictly-smaller spec that fits all its items
+/// and yields a strictly lower objective cost (skipped in O(1) when only 1 spec exists).
+fn try_downsize_sheets(sol: &mut Solution, ctx: &SolverContext, req: &SolverRequest, rng: &mut StdRng) -> bool {
+    if ctx.specs.len() <= 1 || !sol.unplaced_items.is_empty() || sol.sheets.is_empty() {
+        return false;
+    }
+
+    let mut any_changed = false;
+    for si in 0..sol.sheets.len() {
+        let cur_sp = sol.sheets[si].spec_pos;
+        let cur_full_area = ctx.spec_full_areas[cur_sp];
+        if sol.sheets[si].entries.is_empty() {
+            continue;
+        }
+
+        let mut sheet_items: Vec<usize> = sol.sheets[si].entries.iter().map(|e| e.item_idx).collect();
+        let sheet_part_area: f64 = sheet_items.iter().map(|&idx| req.items[idx].outer_area).sum();
+        sheet_items.sort_by(|&a, &b| {
+            req.items[b]
+                .outer_area
+                .partial_cmp(&req.items[a].outer_area)
+                .unwrap_or(std::cmp::Ordering::Equal)
+        });
+
+        for &cand_sp in &ctx.specs_by_area_asc {
+            if ctx.spec_full_areas[cand_sp] >= cur_full_area - 1e-3 {
+                break;
+            }
+            if sheet_part_area > ctx.spec_usable_areas[cand_sp] * 0.99 {
+                continue;
+            }
+            if !sheet_items.iter().all(|&idx| ctx.item_fits_spec[cand_sp][idx]) {
+                continue;
+            }
+
+            let cand_spec = &ctx.specs[cand_sp];
+            let mut packed_sheet: Option<SheetState> = None;
+            for &obj in &[PlacementObjective::MinimizeTrimmedArea, PlacementObjective::BottomLeft] {
+                let mut test_sheet = SheetState::new(cand_sp, cand_spec.container.clone());
+                let mut all_fit = true;
+                for &item_idx in &sheet_items {
+                    if let Some((rot_idx, d_transf, _)) =
+                        find_best_placement_on_sheet(&test_sheet, cand_spec, item_idx, obj, rng, false)
+                    {
+                        let rm = &cand_spec.rot_meta[item_idx][rot_idx];
+                        test_sheet.add_entry(
+                            &cand_spec.items[item_idx],
+                            item_idx,
+                            rot_idx,
+                            d_transf,
+                            rm,
+                            &ctx.item_tool_masks[item_idx],
+                        );
+                    } else {
+                        all_fit = false;
+                        break;
+                    }
+                }
+                if all_fit {
+                    packed_sheet = Some(test_sheet);
+                    break;
+                }
+            }
+
+            if let Some(new_sheet) = packed_sheet {
+                let old_sheet = std::mem::replace(&mut sol.sheets[si], new_sheet);
+                let mut eval_sheets = sol.sheets.clone();
+                reorder_best_tail_sheet(&mut eval_sheets, ctx, req);
+                let (new_cost, new_trimmed) =
+                    evaluate_solution(&eval_sheets, sol.unplaced_items.len(), &ctx.specs, req);
+                if new_cost < sol.total_cost - 1e-3 {
+                    sol.sheets = eval_sheets;
+                    sol.total_cost = new_cost;
+                    sol.estimated_trimmed_area = new_trimmed;
+                    any_changed = true;
+                    break;
+                } else {
+                    sol.sheets[si] = old_sheet;
+                }
+            }
+        }
+    }
+    any_changed
+}
+
 fn build_constructive_solution(
     order: &[usize],
-    specs: &[PreparedSpec],
+    ctx: &SolverContext,
     objective: PlacementObjective,
+    open_policy: SheetOpenPolicy,
     req: &SolverRequest,
     rng: &mut StdRng,
     thorough: bool,
@@ -827,69 +1246,84 @@ fn build_constructive_solution(
     let mut sheets: Vec<SheetState> = Vec::new();
     let mut unplaced: Vec<usize> = Vec::new();
 
-    // Order specs from smallest area to largest (or largest first for multi-sheet)
-    let mut spec_order: Vec<usize> = (0..specs.len()).collect();
-    spec_order.sort_by(|&a, &b| {
-        let area_a = specs[a].input.width * specs[a].input.height;
-        let area_b = specs[b].input.width * specs[b].input.height;
-        area_a.partial_cmp(&area_b).unwrap_or(std::cmp::Ordering::Equal)
-    });
+    // Track remaining item area for BestFitByArea sheet selection
+    let mut remaining_area: f64 = order.iter().map(|&idx| req.items[idx].outer_area).sum();
 
     for &item_idx in order {
         let mut placed = false;
 
-        // Try existing sheets first
+        // Try existing sheets first (hard filter: geometry compatibility + 24-tool bitmask limit)
         for sheet in &mut sheets {
-            let spec = &specs[sheet.spec_pos];
+            if !ctx.item_fits_spec[sheet.spec_pos][item_idx] || !sheet.can_accept_tools(item_idx, ctx) {
+                continue;
+            }
+            let spec = &ctx.specs[sheet.spec_pos];
             if let Some((rot_idx, d_transf, _)) =
                 find_best_placement_on_sheet(sheet, spec, item_idx, objective, rng, thorough)
             {
                 let rm = &spec.rot_meta[item_idx][rot_idx];
-                sheet.add_entry(&spec.items[item_idx], item_idx, rot_idx, d_transf, rm);
+                sheet.add_entry(
+                    &spec.items[item_idx],
+                    item_idx,
+                    rot_idx,
+                    d_transf,
+                    rm,
+                    &ctx.item_tool_masks[item_idx],
+                );
                 placed = true;
                 break;
             }
         }
 
         if placed {
+            remaining_area = (remaining_area - req.items[item_idx].outer_area).max(0.0);
             continue;
         }
 
-        // Open a new sheet (pick largest spec when multiple parts remain, or smallest that fits)
-        let preferred_spec = *spec_order.last().unwrap_or(&0);
+        // Open a new sheet according to worker's orthogonal SheetOpenPolicy
+        let try_specs = choose_open_spec_order(ctx, open_policy, item_idx, remaining_area, rng, None);
         let mut opened = false;
-        let mut try_specs = vec![preferred_spec];
-        for &sp in &spec_order {
-            if sp != preferred_spec {
-                try_specs.push(sp);
-            }
-        }
         for sp in try_specs {
-            let spec = &specs[sp];
+            let spec = &ctx.specs[sp];
             let mut new_sheet = SheetState::new(sp, spec.container.clone());
+            if !new_sheet.can_accept_tools(item_idx, ctx) {
+                continue;
+            }
             if let Some((rot_idx, d_transf, _)) =
                 find_best_placement_on_sheet(&new_sheet, spec, item_idx, objective, rng, thorough)
             {
                 let rm = &spec.rot_meta[item_idx][rot_idx];
-                new_sheet.add_entry(&spec.items[item_idx], item_idx, rot_idx, d_transf, rm);
+                new_sheet.add_entry(
+                    &spec.items[item_idx],
+                    item_idx,
+                    rot_idx,
+                    d_transf,
+                    rm,
+                    &ctx.item_tool_masks[item_idx],
+                );
                 sheets.push(new_sheet);
                 opened = true;
                 break;
             }
         }
 
-        if !opened {
+        if opened {
+            remaining_area = (remaining_area - req.items[item_idx].outer_area).max(0.0);
+        } else {
             unplaced.push(item_idx);
         }
     }
 
-    let (cost, trimmed_area) = evaluate_solution(&sheets, unplaced.len(), specs, req);
-    Solution {
+    reorder_best_tail_sheet(&mut sheets, ctx, req);
+    let (cost, trimmed_area) = evaluate_solution(&sheets, unplaced.len(), &ctx.specs, req);
+    let mut sol = Solution {
         sheets,
         unplaced_items: unplaced,
         total_cost: cost,
         estimated_trimmed_area: trimmed_area,
-    }
+    };
+    try_downsize_sheets(&mut sol, ctx, req, rng);
+    sol
 }
 
 #[derive(Clone, Copy)]
@@ -904,8 +1338,10 @@ enum OrderingStrategy {
 struct WorkerProfile {
     name: &'static str,
     ordering: OrderingStrategy,
+    sheet_open_policy: SheetOpenPolicy,
     constructive_objectives: [PlacementObjective; 2],
     cross_sheet_prob: f64,
+    spec_change_prob: f64,
     ruin_min_frac: f32,
     ruin_max_frac: f32,
 }
@@ -914,32 +1350,40 @@ const PORTFOLIO_PROFILES: [WorkerProfile; 4] = [
     WorkerProfile {
         name: "area-balanced",
         ordering: OrderingStrategy::AreaDesc,
+        sheet_open_policy: SheetOpenPolicy::LargestFirst,
         constructive_objectives: [PlacementObjective::MinimizeTrimmedArea, PlacementObjective::CompactX],
         cross_sheet_prob: 0.50,
+        spec_change_prob: 0.25,
         ruin_min_frac: 0.20,
         ruin_max_frac: 0.45,
     },
     WorkerProfile {
         name: "grouped-refine",
         ordering: OrderingStrategy::GroupedContourAreaDesc,
+        sheet_open_policy: SheetOpenPolicy::BestFitByArea,
         constructive_objectives: [PlacementObjective::CompactX, PlacementObjective::MinimizeTrimmedArea],
         cross_sheet_prob: 0.40,
+        spec_change_prob: 0.25,
         ruin_min_frac: 0.15,
         ruin_max_frac: 0.35,
     },
     WorkerProfile {
         name: "maxdim-tail-drain",
         ordering: OrderingStrategy::MaxDimDesc,
+        sheet_open_policy: SheetOpenPolicy::SmallestFeasible,
         constructive_objectives: [PlacementObjective::CompactY, PlacementObjective::BottomLeft],
         cross_sheet_prob: 0.75,
+        spec_change_prob: 0.28,
         ruin_min_frac: 0.25,
         ruin_max_frac: 0.50,
     },
     WorkerProfile {
         name: "complex-large-ruin",
         ordering: OrderingStrategy::ComplexityDesc,
+        sheet_open_policy: SheetOpenPolicy::MixedAdaptive,
         constructive_objectives: [PlacementObjective::BottomLeft, PlacementObjective::MinimizeTrimmedArea],
         cross_sheet_prob: 0.60,
+        spec_change_prob: 0.38,
         ruin_min_frac: 0.30,
         ruin_max_frac: 0.60,
     },
@@ -1010,11 +1454,13 @@ fn build_initial_order(req: &SolverRequest, strategy: OrderingStrategy) -> Vec<u
     order
 }
 
-/// Ruin & Recreate with targeted tail-sheet emptying, cross-sheet swap/repack,
-/// and profile-controlled perturbation intensity.
+/// Ruin & Recreate with:
+/// - Unbiased multi-spec LNS moves (Split-to-Smaller / Merge-to-Larger) when specs.len() > 1
+/// - Targeted tail-sheet draining & cross-sheet repack
+/// - Hard per-sheet tool-count bitmask filter on every re-insertion
 fn ruin_and_recreate_step(
     base: &Solution,
-    specs: &[PreparedSpec],
+    ctx: &SolverContext,
     req: &SolverRequest,
     profile: &WorkerProfile,
     rng: &mut StdRng,
@@ -1038,86 +1484,198 @@ fn ruin_and_recreate_step(
         _ => PlacementObjective::BottomLeft,
     };
 
-    // Helper: pick earlier sheets ranked by slack (lowest occupied item area first)
-    let pick_slack_earlier_sheets = |sheets: &[SheetState], tail_i: usize, max_pick: usize, rng: &mut StdRng| -> Vec<usize> {
-        let mut earlier: Vec<(usize, f64)> = (0..tail_i)
-            .filter(|&i| !sheets[i].entries.is_empty())
-            .map(|i| {
-                let area_sum: f64 = sheets[i].entries.iter().map(|e| req.items[e.item_idx].outer_area).sum();
-                let sp_area = (specs[sheets[i].spec_pos].input.width * specs[sheets[i].spec_pos].input.height).max(1.0);
-                (i, area_sum / sp_area)
+    let mut allow_open_new = !base.unplaced_items.is_empty();
+    let mut open_policy = profile.sheet_open_policy;
+    let mut restricted_open_specs: Option<Vec<usize>> = None;
+    let mut did_spec_move = false;
+
+    // Strategy 0 (multi-spec only): unbiased Split-to-Smaller / Merge-to-Larger spec-change move
+    if ctx.specs.len() > 1 && rng.gen_bool(profile.spec_change_prob) {
+        let min_spec_area = ctx.spec_full_areas[ctx.specs_by_area_asc[0]];
+        let non_smallest: Vec<(usize, f64)> = candidate
+            .sheets
+            .iter()
+            .enumerate()
+            .filter(|(_, s)| !s.entries.is_empty() && ctx.spec_full_areas[s.spec_pos] > min_spec_area + 1e-3)
+            .map(|(i, s)| {
+                let area_sum: f64 = s.entries.iter().map(|e| req.items[e.item_idx].outer_area).sum();
+                (i, area_sum / ctx.spec_full_areas[s.spec_pos].max(1.0))
             })
             .collect();
-        if earlier.is_empty() {
-            return vec![];
-        }
-        if rng.gen_bool(0.70) {
-            earlier.sort_by(|a, b| a.1.partial_cmp(&b.1).unwrap_or(std::cmp::Ordering::Equal));
-        } else {
-            earlier.shuffle(rng);
-        }
-        earlier.into_iter().take(max_pick).map(|(i, _)| i).collect()
-    };
 
-    // Strategy A (multi-sheet): targeted tail-sheet draining & cross-sheet repack
-    if candidate.sheets.len() > 1 && rng.gen_bool(profile.cross_sheet_prob) {
-        let small_tail = n_tail <= 14;
-        let num_donors = if small_tail && tail_idx >= 2 && rng.gen_bool(0.45) { 2 } else { 1 };
-        let donors = pick_slack_earlier_sheets(&candidate.sheets, tail_idx, num_donors, rng);
+        let can_split = !non_smallest.is_empty();
+        let can_merge = candidate.sheets.len() >= 2;
+        let do_split = can_split && (!can_merge || rng.gen_bool(0.55));
 
-        for donor_idx in donors {
-            let n_earlier = candidate.sheets[donor_idx].entries.len();
-            if n_earlier == 0 {
-                continue;
+        if do_split {
+            // Split-to-Smaller: tear down one non-smallest sheet and repack using strictly smaller specs
+            let mut choices = non_smallest;
+            if rng.gen_bool(0.65) {
+                choices.sort_by(|a, b| a.1.partial_cmp(&b.1).unwrap_or(std::cmp::Ordering::Equal));
+            } else {
+                choices.shuffle(rng);
             }
-            let frac = rng.gen_range(profile.ruin_min_frac..=profile.ruin_max_frac.min(0.45));
-            let cap = if num_donors == 2 { 8 } else { 12 };
-            let remove_cnt = ((n_earlier as f32 * frac).ceil() as usize).clamp(1, n_earlier.min(cap));
-            for _ in 0..remove_cnt {
-                let idx = rng.gen_range(0..candidate.sheets[donor_idx].entries.len());
-                removed_items.push(candidate.sheets[donor_idx].remove_entry_at(idx).item_idx);
+            let target_idx = choices[0].0;
+            let removed_sheet = candidate.sheets.remove(target_idx);
+            let old_area = ctx.spec_full_areas[removed_sheet.spec_pos];
+            for e in removed_sheet.entries {
+                removed_items.push(e.item_idx);
             }
+            let smaller: Vec<usize> = ctx
+                .specs_by_area_asc
+                .iter()
+                .copied()
+                .filter(|&sp| ctx.spec_full_areas[sp] < old_area - 1e-3)
+                .collect();
+            if !smaller.is_empty() {
+                restricted_open_specs = Some(smaller);
+            }
+            open_policy = if rng.gen_bool(0.50) {
+                SheetOpenPolicy::LargestFirst
+            } else {
+                SheetOpenPolicy::SmallestFeasible
+            };
+            allow_open_new = true;
+            did_spec_move = true;
+        } else if can_merge {
+            // Merge-to-Larger / Multi-sheet spec rebalance: tear down 2 slack/smaller sheets and repack
+            let mut ranked: Vec<(usize, f64, f64)> = candidate
+                .sheets
+                .iter()
+                .enumerate()
+                .filter(|(_, s)| !s.entries.is_empty())
+                .map(|(i, s)| {
+                    let sp_area = ctx.spec_full_areas[s.spec_pos];
+                    let area_sum: f64 = s.entries.iter().map(|e| req.items[e.item_idx].outer_area).sum();
+                    (i, area_sum / sp_area.max(1.0), sp_area)
+                })
+                .collect();
+            if rng.gen_bool(0.70) {
+                // Bias toward low-utilization or smaller-spec sheets
+                ranked.sort_by(|a, b| {
+                    (a.1 * 0.7 + (a.2 / ctx.spec_full_areas[*ctx.specs_by_area_asc.last().unwrap()].max(1.0)) * 0.3)
+                        .partial_cmp(&(
+                            b.1 * 0.7
+                                + (b.2 / ctx.spec_full_areas[*ctx.specs_by_area_asc.last().unwrap()].max(1.0)) * 0.3
+                        ))
+                        .unwrap_or(std::cmp::Ordering::Equal)
+                });
+            } else {
+                ranked.shuffle(rng);
+            }
+            let mut pick: Vec<usize> = ranked.into_iter().take(2).map(|(i, _, _)| i).collect();
+            pick.sort_unstable_by(|a, b| b.cmp(a));
+            for idx in pick {
+                let removed_sheet = candidate.sheets.remove(idx);
+                for e in removed_sheet.entries {
+                    removed_items.push(e.item_idx);
+                }
+            }
+            open_policy = if rng.gen_bool(0.50) {
+                SheetOpenPolicy::LargestFirst
+            } else {
+                SheetOpenPolicy::BestFitByArea
+            };
+            allow_open_new = true;
+            did_spec_move = true;
         }
+    }
 
-        // Pull all tail items if tail is small (aiming for sheet elimination), else pull a sizable batch
-        let tail_pull = if small_tail {
-            n_tail
-        } else {
-            (n_tail / 2).max(2).min(12)
-        };
-        for _ in 0..tail_pull {
-            if candidate.sheets[tail_idx].entries.is_empty() {
-                break;
+    if !did_spec_move {
+        // Helper: pick earlier sheets ranked by slack (lowest occupied item area ratio first)
+        let pick_slack_earlier_sheets =
+            |sheets: &[SheetState], tail_i: usize, max_pick: usize, rng: &mut StdRng| -> Vec<usize> {
+                let mut earlier: Vec<(usize, f64)> = (0..tail_i)
+                    .filter(|&i| !sheets[i].entries.is_empty())
+                    .map(|i| {
+                        let area_sum: f64 = sheets[i].entries.iter().map(|e| req.items[e.item_idx].outer_area).sum();
+                        let sp_area = ctx.spec_full_areas[sheets[i].spec_pos].max(1.0);
+                        (i, area_sum / sp_area)
+                    })
+                    .collect();
+                if earlier.is_empty() {
+                    return vec![];
+                }
+                if rng.gen_bool(0.70) {
+                    earlier.sort_by(|a, b| a.1.partial_cmp(&b.1).unwrap_or(std::cmp::Ordering::Equal));
+                } else {
+                    earlier.shuffle(rng);
+                }
+                earlier.into_iter().take(max_pick).map(|(i, _)| i).collect()
+            };
+
+        // Strategy A (multi-sheet): targeted tail-sheet draining & cross-sheet repack
+        if candidate.sheets.len() > 1 && rng.gen_bool(profile.cross_sheet_prob) {
+            let small_tail = n_tail <= 14;
+            let num_donors = if small_tail && tail_idx >= 2 && rng.gen_bool(0.45) {
+                2
+            } else {
+                1
+            };
+            let donors = pick_slack_earlier_sheets(&candidate.sheets, tail_idx, num_donors, rng);
+
+            for donor_idx in donors {
+                let n_earlier = candidate.sheets[donor_idx].entries.len();
+                if n_earlier == 0 {
+                    continue;
+                }
+                let frac = rng.gen_range(profile.ruin_min_frac..=profile.ruin_max_frac.min(0.45));
+                let cap = if num_donors == 2 { 8 } else { 12 };
+                let remove_cnt = ((n_earlier as f32 * frac).ceil() as usize).clamp(1, n_earlier.min(cap));
+                for _ in 0..remove_cnt {
+                    let idx = rng.gen_range(0..candidate.sheets[donor_idx].entries.len());
+                    removed_items.push(
+                        candidate.sheets[donor_idx]
+                            .remove_entry_at(idx, &ctx.item_tool_masks)
+                            .item_idx,
+                    );
+                }
             }
-            let idx = rng.gen_range(0..candidate.sheets[tail_idx].entries.len());
-            removed_items.push(candidate.sheets[tail_idx].remove_entry_at(idx).item_idx);
-        }
-    } else {
-        // Strategy B: Ruin the boundary-defining items (rightmost/topmost) on the tail sheet + neighbors
-        let sheet = &mut candidate.sheets[tail_idx];
-        let mut indices: Vec<usize> = (0..sheet.entries.len()).collect();
-        if rng.gen_bool(0.5) {
-            indices.sort_by(|&a, &b| {
-                sheet.entries[b]
-                    .bbox_max_x
-                    .partial_cmp(&sheet.entries[a].bbox_max_x)
-                    .unwrap_or(std::cmp::Ordering::Equal)
-            });
+
+            // Pull all tail items if tail is small (aiming for sheet elimination), else pull a sizable batch
+            let tail_pull = if small_tail {
+                n_tail
+            } else {
+                (n_tail / 2).max(2).min(12)
+            };
+            for _ in 0..tail_pull {
+                if candidate.sheets[tail_idx].entries.is_empty() {
+                    break;
+                }
+                let idx = rng.gen_range(0..candidate.sheets[tail_idx].entries.len());
+                removed_items.push(
+                    candidate.sheets[tail_idx]
+                        .remove_entry_at(idx, &ctx.item_tool_masks)
+                        .item_idx,
+                );
+            }
         } else {
-            indices.sort_by(|&a, &b| {
-                sheet.entries[b]
-                    .bbox_max_y
-                    .partial_cmp(&sheet.entries[a].bbox_max_y)
-                    .unwrap_or(std::cmp::Ordering::Equal)
-            });
-        }
-        let frac = rng.gen_range(profile.ruin_min_frac..=profile.ruin_max_frac);
-        let k_remove = ((n_tail as f32 * frac).ceil() as usize).clamp(2, n_tail);
-        let mut to_remove: Vec<usize> = indices.into_iter().take(k_remove).collect();
-        to_remove.sort_unstable_by(|a, b| b.cmp(a));
-        for idx in to_remove {
-            if idx < sheet.entries.len() {
-                removed_items.push(sheet.remove_entry_at(idx).item_idx);
+            // Strategy B: Ruin the boundary-defining items (rightmost/topmost) on the tail sheet + neighbors
+            let sheet = &mut candidate.sheets[tail_idx];
+            let mut indices: Vec<usize> = (0..sheet.entries.len()).collect();
+            if rng.gen_bool(0.5) {
+                indices.sort_by(|&a, &b| {
+                    sheet.entries[b]
+                        .bbox_max_x
+                        .partial_cmp(&sheet.entries[a].bbox_max_x)
+                        .unwrap_or(std::cmp::Ordering::Equal)
+                });
+            } else {
+                indices.sort_by(|&a, &b| {
+                    sheet.entries[b]
+                        .bbox_max_y
+                        .partial_cmp(&sheet.entries[a].bbox_max_y)
+                        .unwrap_or(std::cmp::Ordering::Equal)
+                });
+            }
+            let frac = rng.gen_range(profile.ruin_min_frac..=profile.ruin_max_frac);
+            let k_remove = ((n_tail as f32 * frac).ceil() as usize).clamp(2, n_tail);
+            let mut to_remove: Vec<usize> = indices.into_iter().take(k_remove).collect();
+            to_remove.sort_unstable_by(|a, b| b.cmp(a));
+            for idx in to_remove {
+                if idx < sheet.entries.len() {
+                    removed_items.push(sheet.remove_entry_at(idx, &ctx.item_tool_masks).item_idx);
+                }
             }
         }
     }
@@ -1127,11 +1685,10 @@ fn ruin_and_recreate_step(
 
     // Order removed items: mostly area-descending with local swaps so big parts claim tight spots first
     if rng.gen_bool(0.70) {
-        let sp0 = &specs[0];
         removed_items.sort_by(|&a, &b| {
-            sp0.items[b]
-                .area()
-                .partial_cmp(&sp0.items[a].area())
+            req.items[b]
+                .outer_area
+                .partial_cmp(&req.items[a].outer_area)
                 .unwrap_or(std::cmp::Ordering::Equal)
         });
         let swaps = (removed_items.len() / 4).max(1);
@@ -1146,30 +1703,83 @@ fn ruin_and_recreate_step(
         removed_items.shuffle(rng);
     }
 
-    // Re-insert into existing sheets (strictly preferring earlier sheets to drain tail sheet)
+    let mut remaining_area: f64 = removed_items.iter().map(|&idx| req.items[idx].outer_area).sum();
+
+    // Re-insert into existing sheets first (strictly respecting item-spec fit + 24-tool hard limit)
     for item_idx in removed_items {
         let mut placed = false;
         for sheet in &mut candidate.sheets {
-            let spec = &specs[sheet.spec_pos];
+            if !ctx.item_fits_spec[sheet.spec_pos][item_idx] || !sheet.can_accept_tools(item_idx, ctx) {
+                continue;
+            }
+            let spec = &ctx.specs[sheet.spec_pos];
             if let Some((rot_idx, d_transf, _)) =
                 find_best_placement_on_sheet(sheet, spec, item_idx, objective, rng, false)
             {
                 let rm = &spec.rot_meta[item_idx][rot_idx];
-                sheet.add_entry(&spec.items[item_idx], item_idx, rot_idx, d_transf, rm);
+                sheet.add_entry(
+                    &spec.items[item_idx],
+                    item_idx,
+                    rot_idx,
+                    d_transf,
+                    rm,
+                    &ctx.item_tool_masks[item_idx],
+                );
                 placed = true;
                 break;
             }
         }
-        if !placed {
+
+        if !placed && allow_open_new {
+            let try_specs = choose_open_spec_order(
+                ctx,
+                open_policy,
+                item_idx,
+                remaining_area,
+                rng,
+                restricted_open_specs.as_deref(),
+            );
+            for sp in try_specs {
+                let spec = &ctx.specs[sp];
+                let mut new_sheet = SheetState::new(sp, spec.container.clone());
+                if !new_sheet.can_accept_tools(item_idx, ctx) {
+                    continue;
+                }
+                if let Some((rot_idx, d_transf, _)) =
+                    find_best_placement_on_sheet(&new_sheet, spec, item_idx, objective, rng, false)
+                {
+                    let rm = &spec.rot_meta[item_idx][rot_idx];
+                    new_sheet.add_entry(
+                        &spec.items[item_idx],
+                        item_idx,
+                        rot_idx,
+                        d_transf,
+                        rm,
+                        &ctx.item_tool_masks[item_idx],
+                    );
+                    candidate.sheets.push(new_sheet);
+                    placed = true;
+                    break;
+                }
+            }
+        }
+
+        if placed {
+            remaining_area = (remaining_area - req.items[item_idx].outer_area).max(0.0);
+        } else {
             candidate.unplaced_items.push(item_idx);
         }
     }
 
     candidate.sheets.retain(|s| !s.entries.is_empty());
+    reorder_best_tail_sheet(&mut candidate.sheets, ctx, req);
     let (cost, trimmed_area) =
-        evaluate_solution(&candidate.sheets, candidate.unplaced_items.len(), specs, req);
+        evaluate_solution(&candidate.sheets, candidate.unplaced_items.len(), &ctx.specs, req);
     candidate.total_cost = cost;
     candidate.estimated_trimmed_area = trimmed_area;
+    if did_spec_move && candidate.unplaced_items.is_empty() {
+        try_downsize_sheets(&mut candidate, ctx, req, rng);
+    }
     Some(candidate)
 }
 
@@ -1225,6 +1835,7 @@ fn solve(req: &SolverRequest) -> Result<SolverResponse> {
     for sheet in &req.sheets {
         specs.push(prepare_spec(sheet, &req.items)?);
     }
+    let ctx = SolverContext::build(specs, req);
 
     let total_parts: usize = req.items.iter().map(|it| it.instance_ids.len()).sum();
     let hw_threads = thread::available_parallelism().map(|n| n.get()).unwrap_or(4);
@@ -1259,7 +1870,7 @@ fn solve(req: &SolverRequest) -> Result<SolverResponse> {
     let outcomes: Vec<WorkerOutcome> = thread::scope(|s| {
         let mut handles = Vec::with_capacity(num_threads);
         for worker_id in 0..num_threads {
-            let specs_ref = &specs;
+            let ctx_ref = &ctx;
             let req_ref = req;
             let opt_flag = &global_optimal_hit;
             let profile = PORTFOLIO_PROFILES[worker_id % PORTFOLIO_PROFILES.len()];
@@ -1277,12 +1888,20 @@ fn solve(req: &SolverRequest) -> Result<SolverResponse> {
                 let mut last_improve_iter = 0usize;
                 let mut last_improve_ms = 0u64;
 
-                // Phase 1: Profile-specific constructive starts
+                // Phase 1: Profile-specific constructive starts (with orthogonal SheetOpenPolicy)
                 for (obj_idx, &obj) in profile.constructive_objectives.iter().enumerate() {
                     if obj_idx > 0 && (started.elapsed() >= budget || opt_flag.load(Ordering::Relaxed)) {
                         break;
                     }
-                    let sol = build_constructive_solution(&order, specs_ref, obj, req_ref, &mut rng, obj_idx == 0);
+                    let sol = build_constructive_solution(
+                        &order,
+                        ctx_ref,
+                        obj,
+                        profile.sheet_open_policy,
+                        req_ref,
+                        &mut rng,
+                        obj_idx == 0,
+                    );
                     iterations += 1;
                     if best.as_ref().map_or(true, |b| sol.total_cost < b.total_cost - 1e-3) {
                         if sol.unplaced_items.is_empty()
@@ -1315,9 +1934,14 @@ fn solve(req: &SolverRequest) -> Result<SolverResponse> {
                     let Some(ref cur_best) = best else { break };
                     iterations += 1;
                     let mut significant_improved = false;
-                    if let Some(cand) = ruin_and_recreate_step(cur_best, specs_ref, req_ref, &profile, &mut rng) {
+                    if let Some(mut cand) = ruin_and_recreate_step(cur_best, ctx_ref, req_ref, &profile, &mut rng) {
                         let delta = cur_best.total_cost - cand.total_cost;
                         if delta > 1e-3 {
+                            // Try downsizing any sheet after an accepted improvement on multi-spec requests
+                            if ctx_ref.specs.len() > 1 && cand.unplaced_items.is_empty() {
+                                try_downsize_sheets(&mut cand, ctx_ref, req_ref, &mut rng);
+                            }
+                            let final_delta = cur_best.total_cost - cand.total_cost;
                             let new_sheet_count = cand.sheets.len();
                             if cand.unplaced_items.is_empty()
                                 && new_sheet_count == 1
@@ -1330,7 +1954,7 @@ fn solve(req: &SolverRequest) -> Result<SolverResponse> {
                             improvements += 1;
                             last_improve_iter = iterations;
                             last_improve_ms = started.elapsed().as_millis() as u64;
-                            if delta >= SIGNIFICANT_IMPROVE_EPS {
+                            if final_delta >= SIGNIFICANT_IMPROVE_EPS {
                                 no_improve_streak = 0;
                                 no_improve_limit = compute_no_improve_limit(
                                     total_parts,
@@ -1414,7 +2038,7 @@ fn solve(req: &SolverRequest) -> Result<SolverResponse> {
     let mut out_sheets = Vec::with_capacity(final_sol.sheets.len());
 
     for s in &final_sol.sheets {
-        let spec = &specs[s.spec_pos];
+        let spec = &ctx.specs[s.spec_pos];
         let mut placements = Vec::with_capacity(s.entries.len());
         for entry in &s.entries {
             let item_in = &req.items[entry.item_idx];
