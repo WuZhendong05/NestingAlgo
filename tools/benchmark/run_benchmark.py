@@ -496,11 +496,18 @@ def run_single_case(
     unplaced = result_obj.get("unplacedPartCount")
     trimming_applied = int(result_obj.get("trimmingApplied") or 0)
     failed_morders = result_obj.get("failedMorders") or []
-    failure_summary = poll_resp.get("failureSummary") or {}
+    failure_summary = poll_resp.get("failureSummary")
     failure_detail = result_obj.get("taskFailureDetail") or {}
 
-    err_code = failure_detail.get("code") or failure_summary.get("code")
-    err_msg = failure_detail.get("message") or failure_summary.get("message")
+    err_code = (
+        failure_detail.get("code")
+        or failure_detail.get("errorId")
+        or (failure_summary.get("code") if isinstance(failure_summary, dict) else None)
+    )
+    err_msg = (
+        failure_detail.get("message")
+        or (failure_summary.get("message") if isinstance(failure_summary, dict) else failure_summary)
+    )
 
     sheets_metrics: list[dict[str, Any]] = []
     total_area_mm2 = 0.0
@@ -777,17 +784,48 @@ def fmt_delta_badge(val: Optional[float], unit: str, lower_is_better: bool = Fal
     return f'<span class="delta {cls}">{sign}{val}{unit}</span>'
 
 
+def copy_baseline_svgs(
+    baseline_summary: dict[str, Any],
+    baseline_dir: Path,
+    report_dir: Path,
+) -> dict[str, str]:
+    """Copy baseline SVG files into report_dir/baseline_svgs so the A/B HTML report is self-contained."""
+    dest_dir = report_dir / "baseline_svgs"
+    mapping: dict[str, str] = {}
+    for c in baseline_summary.get("cases", []):
+        for s in c.get("sheets", []):
+            for key in ("frontSvg", "backSvg"):
+                rel = s.get(key) or ""
+                if not rel:
+                    continue
+                src = baseline_dir / rel
+                if src.exists():
+                    dest_dir.mkdir(parents=True, exist_ok=True)
+                    dst = dest_dir / src.name
+                    if not dst.exists():
+                        shutil.copy2(src, dst)
+                    mapping[rel] = f"baseline_svgs/{src.name}"
+    return mapping
+
+
 def render_html_report(
     summary: dict[str, Any],
     report_dir: Path,
     comparison: Optional[dict[str, Any]] = None,
     embed_svg: bool = False,
+    baseline_summary: Optional[dict[str, Any]] = None,
+    baseline_svg_map: Optional[dict[str, str]] = None,
 ) -> str:
     meta = summary["meta"]
     agg = summary["aggregate"]
     cases = summary["cases"]
     comp_agg = comparison["aggregate"] if comparison else None
     comp_cases = comparison["perCase"] if comparison else {}
+    base_agg = baseline_summary["aggregate"] if baseline_summary else None
+    base_by_id = {c["caseId"]: c for c in baseline_summary.get("cases", [])} if baseline_summary else {}
+    base_label = (baseline_summary.get("meta") or {}).get("label", "baseline") if baseline_summary else ""
+    cur_label = meta["label"]
+    svg_map = baseline_svg_map or {}
 
     def _svg_src(rel_path: str) -> str:
         if not rel_path:
@@ -801,48 +839,142 @@ def render_html_report(
         b64 = base64.b64encode(svg_file.read_bytes()).decode("ascii")
         return f"data:image/svg+xml;base64,{b64}"
 
-    # KPI cards
-    kpi_html = f"""
-    <div class="kpi-grid">
-      <div class="kpi-card">
-        <div class="kpi-label">任务通过率</div>
-        <div class="kpi-value">{agg['successCases']} / {agg['totalCases']}</div>
-        <div class="kpi-sub">成功率 {agg['successRate']*100:.1f}% {fmt_delta_badge(comp_agg['successCasesDelta'], ' 单', False) if comp_agg else ''}</div>
-      </div>
-      <div class="kpi-card">
-        <div class="kpi-label">零件排全率</div>
-        <div class="kpi-value">{agg['placedPartCount']} / {agg['totalPartsInput']}</div>
-        <div class="kpi-sub">排入率 {agg['placementRate']*100:.1f}%</div>
-      </div>
-      <div class="kpi-card">
-        <div class="kpi-label">总用板数 / 面积</div>
-        <div class="kpi-value">{agg['totalSheets']} 张</div>
-        <div class="kpi-sub">实耗 {agg['totalSheetAreaM2']:.4f} m² {fmt_delta_badge(comp_agg['totalSheetsDelta'], ' 张', True) if comp_agg else ''} {fmt_delta_badge(comp_agg['totalAreaDeltaPct'], '%', True) if comp_agg else ''}</div>
-      </div>
-      <div class="kpi-card">
-        <div class="kpi-label">面积加权实际利用率</div>
-        <div class="kpi-value">{fmt_pct(agg['areaWeightedUtilization'])}</div>
-        <div class="kpi-sub">包络利用率 {fmt_pct(agg['areaWeightedPackageUtilization'])} {fmt_delta_badge(comp_agg['utilizationDeltaPp'], ' pp', False) if comp_agg else ''}</div>
-      </div>
-      <div class="kpi-card">
-        <div class="kpi-label">纯排样总耗时</div>
-        <div class="kpi-value">{agg['nestingDurationSumSec']:.2f}s</div>
-        <div class="kpi-sub">端到端总计 {agg['e2eDurationSumSec']:.2f}s {fmt_delta_badge(comp_agg['nestingSumDeltaPct'], '%', True) if comp_agg else ''}</div>
-      </div>
-      <div class="kpi-card">
-        <div class="kpi-label">纯排样耗时分布</div>
-        <div class="kpi-value">P50 {fmt_sec(agg['nestingDurationP50Sec'], 2)}</div>
-        <div class="kpi-sub">P95 {fmt_sec(agg['nestingDurationP95Sec'], 2)} · Max {fmt_sec(agg['nestingDurationMaxSec'], 2)}</div>
-      </div>
-    </div>
-    """
+    def _render_sheet_cards(
+        case_obj: dict[str, Any],
+        side_tag: str,
+        is_baseline: bool = False,
+    ) -> str:
+        cid = case_obj["caseId"]
+        sheets = case_obj.get("sheets") or []
+        if not sheets:
+            if case_obj.get("status") != "SUCCESS":
+                return (
+                    f'<div class="err-banner">错误码: <strong>{html.escape(str(case_obj.get("errorCode") or case_obj.get("status")))}</strong>'
+                    f' — {html.escape(str(case_obj.get("errorMessage") or "无详细信息"))}</div>'
+                )
+            return '<div class="empty-note">该工单未产出板材结果</div>'
+        cards: list[str] = []
+        for s in sheets:
+            raw_front = s.get("frontSvg", "")
+            raw_back = s.get("backSvg", "")
+            front_rel = svg_map.get(raw_front, raw_front) if is_baseline else raw_front
+            back_rel = svg_map.get(raw_back, raw_back) if is_baseline else raw_back
+            front_src = _svg_src(front_rel)
+            back_src = _svg_src(back_rel)
+            trim_badge = '<span class="pill trim">尾板裁切</span>' if s.get("trimmed") else ""
+            toggle_btn = ""
+            if front_src and back_src:
+                toggle_btn = (
+                    f'<button class="mini-btn" onclick="toggleSide(this)" '
+                    f'data-front="{html.escape(front_src)}" data-back="{html.escape(back_src)}" data-side="front">'
+                    f'切换反面 (Back)</button>'
+                )
+            lb_title = f"[{side_tag}] {cid} · Sheet #{s['sheetIndex']} ({int(s['length'])}×{int(s['width'])}mm, 利用率 {fmt_pct(s['utilization'])})"
+            preview_body = (
+                f'<img class="svg-thumb" src="{html.escape(front_src)}" alt="Sheet #{s["sheetIndex"]} SVG" '
+                f'onclick="openLightbox(this.src, \'{html.escape(lb_title)}\')" />'
+                if front_src
+                else '<div class="svg-missing">无 SVG 预览图</div>'
+            )
+            cards.append(f"""
+            <div class="sheet-card">
+              <div class="sheet-head">
+                <div>
+                  <strong>Sheet #{s['sheetIndex']}</strong>
+                  <span class="mono">{s['length']:.0f} × {s['width']:.0f} × {s['thickness']:.0f} mm</span>
+                  {trim_badge}
+                </div>
+                <div class="sheet-actions">{toggle_btn}</div>
+              </div>
+              <div class="sheet-meta">
+                <span>零件: <strong>{s['partCount']}</strong></span>
+                <span>实际利用率: <strong>{fmt_pct(s['utilization'])}</strong></span>
+                <span>包络利用率: <strong>{fmt_pct(s['packageUtilization'])}</strong></span>
+              </div>
+              <div class="svg-frame">{preview_body}</div>
+            </div>
+            """)
+        return "".join(cards)
 
-    # Summary table rows
+    # KPI cards
+    if base_agg and comp_agg:
+        kpi_html = f"""
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <div class="kpi-label">任务通过率 (基线 → 新核)</div>
+            <div class="kpi-value">{base_agg['successCases']}/{base_agg['totalCases']} → {agg['successCases']}/{agg['totalCases']}</div>
+            <div class="kpi-sub">成功率 {agg['successRate']*100:.1f}% {fmt_delta_badge(comp_agg['successCasesDelta'], ' 单', False)}</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">零件排全率 (基线 → 新核)</div>
+            <div class="kpi-value">{agg['placedPartCount']} / {agg['totalPartsInput']}</div>
+            <div class="kpi-sub">基线 {base_agg['placedPartCount']}/{base_agg['totalPartsInput']} · 排入率 {agg['placementRate']*100:.1f}%</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">总用板数 / 实耗面积</div>
+            <div class="kpi-value">{base_agg['totalSheetAreaM2']:.4f} → {agg['totalSheetAreaM2']:.4f} m²</div>
+            <div class="kpi-sub">板数 {base_agg['totalSheets']}→{agg['totalSheets']} 张 {fmt_delta_badge(comp_agg['totalSheetsDelta'], ' 张', True)} {fmt_delta_badge(comp_agg['totalAreaDeltaPct'], '%', True)}</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">面积加权实际利用率</div>
+            <div class="kpi-value">{fmt_pct(base_agg['areaWeightedUtilization'])} → {fmt_pct(agg['areaWeightedUtilization'])}</div>
+            <div class="kpi-sub">包络 {fmt_pct(base_agg['areaWeightedPackageUtilization'])}→{fmt_pct(agg['areaWeightedPackageUtilization'])} {fmt_delta_badge(comp_agg['utilizationDeltaPp'], ' pp', False)}</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">纯排样总耗时</div>
+            <div class="kpi-value">{base_agg['nestingDurationSumSec']:.2f}s → {agg['nestingDurationSumSec']:.2f}s</div>
+            <div class="kpi-sub">最慢单 {fmt_sec(base_agg['nestingDurationMaxSec'], 2)}→{fmt_sec(agg['nestingDurationMaxSec'], 2)} {fmt_delta_badge(comp_agg['nestingSumDeltaPct'], '%', True)}</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">触发尾板裁切工单</div>
+            <div class="kpi-value">{sum(1 for c in baseline_summary.get('cases', []) if c.get('trimmingApplied'))} → {sum(1 for c in cases if c.get('trimmingApplied'))} 单</div>
+            <div class="kpi-sub">P50 {fmt_sec(base_agg['nestingDurationP50Sec'], 2)}→{fmt_sec(agg['nestingDurationP50Sec'], 2)}</div>
+          </div>
+        </div>
+        """
+    else:
+        kpi_html = f"""
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <div class="kpi-label">任务通过率</div>
+            <div class="kpi-value">{agg['successCases']} / {agg['totalCases']}</div>
+            <div class="kpi-sub">成功率 {agg['successRate']*100:.1f}%</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">零件排全率</div>
+            <div class="kpi-value">{agg['placedPartCount']} / {agg['totalPartsInput']}</div>
+            <div class="kpi-sub">排入率 {agg['placementRate']*100:.1f}%</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">总用板数 / 面积</div>
+            <div class="kpi-value">{agg['totalSheets']} 张</div>
+            <div class="kpi-sub">实耗 {agg['totalSheetAreaM2']:.4f} m²</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">面积加权实际利用率</div>
+            <div class="kpi-value">{fmt_pct(agg['areaWeightedUtilization'])}</div>
+            <div class="kpi-sub">包络利用率 {fmt_pct(agg['areaWeightedPackageUtilization'])}</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">纯排样总耗时</div>
+            <div class="kpi-value">{agg['nestingDurationSumSec']:.2f}s</div>
+            <div class="kpi-sub">端到端总计 {agg['e2eDurationSumSec']:.2f}s</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">纯排样耗时分布</div>
+            <div class="kpi-value">P50 {fmt_sec(agg['nestingDurationP50Sec'], 2)}</div>
+            <div class="kpi-sub">P95 {fmt_sec(agg['nestingDurationP95Sec'], 2)} · Max {fmt_sec(agg['nestingDurationMaxSec'], 2)}</div>
+          </div>
+        </div>
+        """
+
+    # Summary table rows & case comparison sections
     rows_html: list[str] = []
     cards_html: list[str] = []
     for c in cases:
         cid = c["caseId"]
         cc = comp_cases.get(cid)
+        bc = base_by_id.get(cid)
         st = c["status"]
         st_cls = "ok" if st == "SUCCESS" else "err"
         trim_tag = '<span class="pill trim">已裁尾板</span>' if c.get("trimmingApplied") else '<span class="pill muted">未裁切</span>'
@@ -856,6 +988,32 @@ def render_html_report(
             f"#{s['sheetIndex']}:{int(s['length'])}×{int(s['width'])}({s['partCount']}件)"
             for s in c.get("sheets", [])
         ) or "-"
+        base_dim_summary = (
+            ", ".join(
+                f"#{s['sheetIndex']}:{int(s['length'])}×{int(s['width'])}({s['partCount']}件)"
+                for s in bc.get("sheets", [])
+            )
+            if bc
+            else ""
+        )
+
+        if bc and cc:
+            nest_cell = f'<span class="base-val">{fmt_sec(bc.get("nestingDurationSec"), 2)}</span> → <strong>{fmt_sec(c["nestingDurationSec"], 2)}</strong> {fmt_delta_badge(cc.get("nestingDurationDeltaPct"), "%", True)}'
+            sheet_cell = (
+                f'<span class="base-val">{bc["sheetCount"]}张</span> → <strong>{c["sheetCount"]}张</strong> {fmt_delta_badge(cc.get("sheetCountDelta"), " 张", True)}'
+                f'<div class="sub-text">旧: {html.escape(base_dim_summary or "-")}<br/>新: {html.escape(sheet_dim_summary)}</div>'
+            )
+            area_cell = f'<span class="base-val">{bc["totalSheetAreaMm2"]/1_000_000.0:.4f}</span> → <strong>{c["totalSheetAreaMm2"]/1_000_000.0:.4f}</strong> m² {fmt_delta_badge(cc.get("areaDeltaPct"), "%", True)}'
+            util_cell = f'<span class="base-val">{fmt_pct(bc.get("weightedUtilization"))}</span> → <strong>{fmt_pct(c["weightedUtilization"])}</strong> {fmt_delta_badge(cc.get("utilizationDeltaPp"), " pp", False)}'
+            pkg_cell = f'<span class="base-val">{fmt_pct(bc.get("weightedPackageUtilization"))}</span> → <strong>{fmt_pct(c["weightedPackageUtilization"])}</strong> {fmt_delta_badge(cc.get("packageUtilDeltaPp"), " pp", False)}'
+            trim_cell = f'{"裁" if bc.get("trimmingApplied") else "未"} → {trim_tag}'
+        else:
+            nest_cell = f'<strong>{fmt_sec(c["nestingDurationSec"], 3)}</strong>'
+            sheet_cell = f'<strong>{c["sheetCount"]} 张</strong><div class="sub-text">{html.escape(sheet_dim_summary)}</div>'
+            area_cell = f'{c["totalSheetAreaMm2"]/1_000_000.0:.4f} m²'
+            util_cell = f'<strong>{fmt_pct(c["weightedUtilization"])}</strong>'
+            pkg_cell = f'{fmt_pct(c["weightedPackageUtilization"])}'
+            trim_cell = trim_tag
 
         rows_html.append(f"""
         <tr data-case="{html.escape(cid.lower())}" data-status="{html.escape(st)}">
@@ -863,99 +1021,111 @@ def render_html_report(
           <td><span class="status-badge {st_cls}">{html.escape(st)}</span></td>
           <td data-val="{c['orderCount']}">{c['orderCount']} / {c['totalPartsInput']}</td>
           <td data-val="{c['placedPartCount']}">{c['placedPartCount']} / {c['totalPartsInput']}</td>
-          <td data-val="{c['nestingDurationSec'] if c['nestingDurationSec'] is not None else -1}">
-            <strong>{fmt_sec(c['nestingDurationSec'], 3)}</strong>
-            {fmt_delta_badge(cc.get('nestingDurationDeltaPct'), '%', True) if cc else ''}
-          </td>
+          <td data-val="{c['nestingDurationSec'] if c['nestingDurationSec'] is not None else -1}">{nest_cell}</td>
           <td data-val="{c['e2eDurationSec']}">{fmt_sec(c['e2eDurationSec'], 2)}</td>
-          <td data-val="{c['sheetCount']}">
-            <strong>{c['sheetCount']} 张</strong>
-            {fmt_delta_badge(cc.get('sheetCountDelta'), ' 张', True) if cc else ''}
-            <div class="sub-text">{html.escape(sheet_dim_summary)}</div>
-          </td>
-          <td data-val="{c['totalSheetAreaMm2']}">
-            {c['totalSheetAreaMm2']/1_000_000.0:.4f} m²
-            {fmt_delta_badge(cc.get('areaDeltaPct'), '%', True) if cc else ''}
-          </td>
-          <td data-val="{c['weightedUtilization'] if c['weightedUtilization'] is not None else -1}">
-            <strong>{fmt_pct(c['weightedUtilization'])}</strong>
-            {fmt_delta_badge(cc.get('utilizationDeltaPp'), ' pp', False) if cc else ''}
-          </td>
-          <td data-val="{c['weightedPackageUtilization'] if c['weightedPackageUtilization'] is not None else -1}">
-            {fmt_pct(c['weightedPackageUtilization'])}
-          </td>
-          <td>{trim_tag}</td>
+          <td data-val="{c['sheetCount']}">{sheet_cell}</td>
+          <td data-val="{c['totalSheetAreaMm2']}">{area_cell}</td>
+          <td data-val="{c['weightedUtilization'] if c['weightedUtilization'] is not None else -1}">{util_cell}</td>
+          <td data-val="{c['weightedPackageUtilization'] if c['weightedPackageUtilization'] is not None else -1}">{pkg_cell}</td>
+          <td>{trim_cell}</td>
         </tr>
         """)
 
-        # Sheet preview cards inside each case
-        sheet_cards: list[str] = []
-        for s in c.get("sheets", []):
-            front_src = _svg_src(s.get("frontSvg", ""))
-            back_src = _svg_src(s.get("backSvg", ""))
-            trim_badge = '<span class="pill trim">尾板裁切</span>' if s.get("trimmed") else ""
-            toggle_btn = ""
-            if front_src and back_src:
-                toggle_btn = (
-                    f'<button class="mini-btn" onclick="toggleSide(this)" '
-                    f'data-front="{html.escape(front_src)}" data-back="{html.escape(back_src)}" data-side="front">'
-                    f'切换反面 (Back)</button>'
+        if bc:
+            bc_st = bc["status"]
+            bc_cls = "ok" if bc_st == "SUCCESS" else "err"
+            bc_trim = '<span class="pill trim">已裁尾板</span>' if bc.get("trimmingApplied") else '<span class="pill muted">未裁切</span>'
+            delta_pills = ""
+            if cc:
+                delta_pills = (
+                    f'耗时 {fmt_delta_badge(cc.get("nestingDurationDeltaPct"), "%", True)} · '
+                    f'实耗面积 {fmt_delta_badge(cc.get("areaDeltaPct"), "%", True)} · '
+                    f'实际利用率 {fmt_delta_badge(cc.get("utilizationDeltaPp"), " pp", False)} · '
+                    f'包络利用率 {fmt_delta_badge(cc.get("packageUtilDeltaPp"), " pp", False)}'
                 )
-            preview_body = (
-                f'<img class="svg-thumb" src="{html.escape(front_src)}" alt="Sheet #{s["sheetIndex"]} SVG" '
-                f'onclick="openLightbox(this.src, \'{html.escape(cid)} · Sheet #{s["sheetIndex"]} ({int(s["length"])}×{int(s["width"])}mm)\')" />'
-                if front_src
-                else '<div class="svg-missing">无 SVG 预览图</div>'
-            )
-            sheet_cards.append(f"""
-            <div class="sheet-card">
-              <div class="sheet-head">
+            cards_html.append(f"""
+            <section class="case-section" id="case-{html.escape(cid)}" data-case="{html.escape(cid.lower())}" data-status="{html.escape(st)}">
+              <div class="case-header">
                 <div>
-                  <strong>Sheet #{s['sheetIndex']}</strong>
-                  <span class="mono">{s['length']:.0f} × {s['width']:.0f} × {s['thickness']:.0f} mm</span>
-                  {trim_badge}
-                </div>
-                <div class="sheet-actions">
-                  {toggle_btn}
+                  <h3>{html.escape(cid)} <span class="status-badge {st_cls}">{html.escape(st)}</span> {reg_tag}</h3>
+                  <div class="case-sub">
+                    <strong>同请求参数：</strong>订单 {c['orderCount']} 个 · 总件数 {c['totalPartsInput']} 件 ·
+                    板材规格: {html.escape('; '.join(c.get('sheetSpecs', [])))} · trimming={c.get('trimmingRequested', 0)}
+                  </div>
+                  <div class="case-delta-bar">{delta_pills}</div>
                 </div>
               </div>
-              <div class="sheet-meta">
-                <span>零件数: <strong>{s['partCount']}</strong></span>
-                <span>实际利用率: <strong>{fmt_pct(s['utilization'])}</strong></span>
-                <span>包络利用率: <strong>{fmt_pct(s['packageUtilization'])}</strong></span>
-                <span>规格: {html.escape(str(s.get('sizeType') or '-'))}</span>
+              <div class="ab-grid">
+                <div class="ab-col ab-base">
+                  <div class="ab-col-head">
+                    <div>
+                      <span class="role-tag base">基线 · {html.escape(base_label)}</span>
+                      <span class="status-badge {bc_cls}">{html.escape(bc_st)}</span>
+                      {bc_trim}
+                    </div>
+                  </div>
+                  <div class="ab-metrics">
+                    <div><span>纯排样耗时</span><strong>{fmt_sec(bc.get('nestingDurationSec'), 3)}</strong></div>
+                    <div><span>用板数</span><strong>{bc['sheetCount']} 张</strong></div>
+                    <div><span>实耗面积</span><strong>{bc['totalSheetAreaMm2']/1_000_000.0:.4f} m²</strong></div>
+                    <div><span>实际利用率</span><strong>{fmt_pct(bc.get('weightedUtilization'))}</strong></div>
+                    <div><span>包络利用率</span><strong>{fmt_pct(bc.get('weightedPackageUtilization'))}</strong></div>
+                    <div><span>排入件数</span><strong>{bc['placedPartCount']}/{bc['totalPartsInput']}</strong></div>
+                  </div>
+                  <div class="ab-sheets">
+                    {_render_sheet_cards(bc, f"基线 {base_label}", is_baseline=True)}
+                  </div>
+                </div>
+                <div class="ab-col ab-new">
+                  <div class="ab-col-head">
+                    <div>
+                      <span class="role-tag new">新核 · {html.escape(cur_label)}</span>
+                      <span class="status-badge {st_cls}">{html.escape(st)}</span>
+                      {trim_tag}
+                    </div>
+                  </div>
+                  <div class="ab-metrics">
+                    <div><span>纯排样耗时</span><strong>{fmt_sec(c.get('nestingDurationSec'), 3)}</strong></div>
+                    <div><span>用板数</span><strong>{c['sheetCount']} 张</strong></div>
+                    <div><span>实耗面积</span><strong>{c['totalSheetAreaMm2']/1_000_000.0:.4f} m²</strong></div>
+                    <div><span>实际利用率</span><strong>{fmt_pct(c.get('weightedUtilization'))}</strong></div>
+                    <div><span>包络利用率</span><strong>{fmt_pct(c.get('weightedPackageUtilization'))}</strong></div>
+                    <div><span>排入件数</span><strong>{c['placedPartCount']}/{c['totalPartsInput']}</strong></div>
+                  </div>
+                  <div class="ab-sheets">
+                    {_render_sheet_cards(c, f"新核 {cur_label}", is_baseline=False)}
+                  </div>
+                </div>
               </div>
-              <div class="svg-frame">{preview_body}</div>
-            </div>
+            </section>
             """)
-
-        err_box = ""
-        if st != "SUCCESS":
-            err_box = (
-                f'<div class="err-banner">错误码: <strong>{html.escape(str(c.get("errorCode") or st))}</strong>'
-                f' — {html.escape(str(c.get("errorMessage") or "无详细信息"))}</div>'
-            )
-
-        cards_html.append(f"""
-        <section class="case-section" id="case-{html.escape(cid)}" data-case="{html.escape(cid.lower())}" data-status="{html.escape(st)}">
-          <div class="case-header">
-            <div>
-              <h3>{html.escape(cid)} <span class="status-badge {st_cls}">{html.escape(st)}</span> {reg_tag}</h3>
-              <div class="case-sub">
-                订单 {c['orderCount']} 个 · 零件 {c['placedPartCount']}/{c['totalPartsInput']} 件 ·
-                板材规格: {html.escape('; '.join(c.get('sheetSpecs', [])))} ·
-                纯排样 <strong>{fmt_sec(c['nestingDurationSec'], 3)}</strong> (端到端 {fmt_sec(c['e2eDurationSec'], 2)}) ·
-                实际利用率 <strong>{fmt_pct(c['weightedUtilization'])}</strong> / 包络 {fmt_pct(c['weightedPackageUtilization'])}
+        else:
+            err_box = ""
+            if st != "SUCCESS":
+                err_box = (
+                    f'<div class="err-banner">错误码: <strong>{html.escape(str(c.get("errorCode") or st))}</strong>'
+                    f' — {html.escape(str(c.get("errorMessage") or "无详细信息"))}</div>'
+                )
+            cards_html.append(f"""
+            <section class="case-section" id="case-{html.escape(cid)}" data-case="{html.escape(cid.lower())}" data-status="{html.escape(st)}">
+              <div class="case-header">
+                <div>
+                  <h3>{html.escape(cid)} <span class="status-badge {st_cls}">{html.escape(st)}</span> {reg_tag}</h3>
+                  <div class="case-sub">
+                    订单 {c['orderCount']} 个 · 零件 {c['placedPartCount']}/{c['totalPartsInput']} 件 ·
+                    板材规格: {html.escape('; '.join(c.get('sheetSpecs', [])))} ·
+                    纯排样 <strong>{fmt_sec(c['nestingDurationSec'], 3)}</strong> (端到端 {fmt_sec(c['e2eDurationSec'], 2)}) ·
+                    实际利用率 <strong>{fmt_pct(c['weightedUtilization'])}</strong> / 包络 {fmt_pct(c['weightedPackageUtilization'])}
+                  </div>
+                </div>
+                <div class="case-right">{trim_tag}</div>
               </div>
-            </div>
-            <div class="case-right">{trim_tag}</div>
-          </div>
-          {err_box}
-          <div class="sheet-grid">
-            {''.join(sheet_cards) if sheet_cards else '<div class="empty-note">该工单未产出板材结果</div>'}
-          </div>
-        </section>
-        """)
+              {err_box}
+              <div class="sheet-grid">
+                {_render_sheet_cards(c, cur_label, is_baseline=False)}
+              </div>
+            </section>
+            """)
 
     compare_banner = ""
     if comp_agg:
@@ -1126,6 +1296,43 @@ def render_html_report(
     max-width: 100%; max-height: 360px; width: auto; height: auto; cursor: zoom-in; display: block;
   }}
   .svg-missing, .empty-note {{ color: var(--muted); font-size: 13px; padding: 24px; }}
+  .base-val {{ color: #64748b; font-size: 12px; }}
+  .case-delta-bar {{ margin-top: 8px; font-size: 12.5px; color: #334155; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }}
+  .ab-grid {{
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+    align-items: start;
+  }}
+  @media (max-width: 1080px) {{
+    .ab-grid {{ grid-template-columns: 1fr; }}
+  }}
+  .ab-col {{
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 14px;
+    background: #f8fafc;
+  }}
+  .ab-col.ab-base {{ border-top: 3px solid #64748b; }}
+  .ab-col.ab-new {{ border-top: 3px solid #2563eb; background: #f8fbff; }}
+  .ab-col-head {{ display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }}
+  .role-tag {{
+    display: inline-block; padding: 3px 9px; border-radius: 6px; font-size: 12px; font-weight: 700; margin-right: 6px;
+  }}
+  .role-tag.base {{ background: #e2e8f0; color: #334155; }}
+  .role-tag.new {{ background: #dbeafe; color: #1d4ed8; }}
+  .ab-metrics {{
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    margin-bottom: 12px;
+  }}
+  .ab-metrics > div {{
+    background: #fff; border: 1px solid var(--border); border-radius: 8px; padding: 7px 9px;
+  }}
+  .ab-metrics span {{ display: block; font-size: 11px; color: var(--muted); }}
+  .ab-metrics strong {{ font-size: 13.5px; color: var(--text); }}
+  .ab-sheets {{ display: flex; flex-direction: column; gap: 12px; }}
   .lightbox {{
     display: none; position: fixed; inset: 0; background: rgba(15,23,42,0.86);
     z-index: 9999; align-items: center; justify-content: center; flex-direction: column; padding: 24px;
@@ -1383,10 +1590,13 @@ def main() -> int:
     }
 
     comparison = None
+    baseline_summary = None
+    baseline_svg_map: dict[str, str] = {}
     if args.compare:
         baseline_summary = json.loads(args.compare.read_text(encoding="utf-8"))
         comparison = compute_comparison(summary, baseline_summary)
         summary["comparison"] = comparison
+        baseline_svg_map = copy_baseline_svgs(baseline_summary, args.compare.parent, report_dir)
 
     summary_path = report_dir / "summary.json"
     csv_path = report_dir / "summary.csv"
@@ -1394,7 +1604,14 @@ def main() -> int:
 
     summary_path.write_text(json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8")
     write_csv(summary, csv_path)
-    html_content = render_html_report(summary, report_dir, comparison=comparison, embed_svg=args.embed_svg)
+    html_content = render_html_report(
+        summary,
+        report_dir,
+        comparison=comparison,
+        embed_svg=args.embed_svg,
+        baseline_summary=baseline_summary,
+        baseline_svg_map=baseline_svg_map,
+    )
     html_path.write_text(html_content, encoding="utf-8")
 
     agg = summary["aggregate"]
@@ -1407,7 +1624,8 @@ def main() -> int:
     print(f"Nesting Time:   sum={agg['nestingDurationSumSec']:.2f}s, p50={fmt_sec(agg['nestingDurationP50Sec'], 2)}, p95={fmt_sec(agg['nestingDurationP95Sec'], 2)}, max={fmt_sec(agg['nestingDurationMaxSec'], 2)}")
     if comparison:
         ca = comparison["aggregate"]
-        print(f"vs {ca['baselineLabel']}: time={ca['nestingSumDeltaPct']}%, sheets={ca['totalSheetsDelta']:+d}, area={ca['totalAreaDeltaPct']}%, util={ca['utilizationDeltaPp']:+.2f} pp")
+        util_delta_str = f"{ca['utilizationDeltaPp']:+.2f} pp" if ca.get("utilizationDeltaPp") is not None else "N/A"
+        print(f"vs {ca['baselineLabel']}: time={ca['nestingSumDeltaPct']}%, sheets={ca['totalSheetsDelta']:+d}, area={ca['totalAreaDeltaPct']}%, util={util_delta_str}")
     print("---------------------------------------------------")
     print(f"HTML Report:    {html_path}")
     print(f"CSV Summary:    {csv_path}")

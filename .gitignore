@@ -7,6 +7,8 @@ benchmark_reports/
 build/
 logs/
 *.log
+__pycache__/
+*.pyc
 
 # Local temp / OS / editor files
 .DS_Store

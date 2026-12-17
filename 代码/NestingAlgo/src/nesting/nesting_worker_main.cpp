@@ -6,6 +6,7 @@
 #include "business/order_precheck.h"             // DefaultPrecheckPolicyAdapter
 #include "business/tail_sheet_trimmer.h"         // apply_tail_sheet_trimming
 #include "repair/refill_coordinator.h"         // DefaultRepairStrategyAdapter
+#include "repair/jagua_repair_adapter.h"        // JaguaRepairStrategyAdapter
 #include "solver/placement_engine.h"
 #include "../common/logging.h"
 
@@ -663,7 +664,14 @@ namespace nesting {
 	BusinessResult run_nesting_worker(const TaskContext& inputContext, PlacementPlan* capturedPlan) {
 		ContourReferenceLoaderAdapter        repoAdapter;
 		DefaultPrecheckPolicyAdapter         precheckAdapter;
-		DefaultRepairStrategyAdapter         repairAdapter;
+		DefaultRepairStrategyAdapter         legacyRepairAdapter;
+		const char* solverEnv = std::getenv("NESTING_SOLVER");
+		const std::string solverMode = solverEnv != nullptr ? std::string(solverEnv) : std::string("legacy");
+		JaguaRepairStrategyAdapter jaguaAdapter(/*fallbackToLegacy=*/solverMode == "jagua_fallback");
+		ports::IRepairStrategy& repairAdapter =
+			(solverMode == "jagua" || solverMode == "jagua_fallback")
+				? static_cast<ports::IRepairStrategy&>(jaguaAdapter)
+				: static_cast<ports::IRepairStrategy&>(legacyRepairAdapter);
 		try {
 			return run_nesting_worker_impl(
 				inputContext,

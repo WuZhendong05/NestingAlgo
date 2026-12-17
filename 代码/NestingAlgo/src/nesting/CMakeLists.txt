@@ -35,6 +35,7 @@ add_library(nesting_lib
     solver/placement_engine.cpp
     constraint/hole_nesting_engine.cpp
     repair/refill_coordinator.cpp
+    repair/jagua_repair_adapter.cpp
     geometry/svgnest_preprocessor.cpp
     solver/pixel_rasterizer.cpp
     solver/sa_orchestrator.cpp
