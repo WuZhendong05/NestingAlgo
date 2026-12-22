@@ -234,11 +234,11 @@ PlacementPlan JaguaRepairStrategyAdapter::run(
             effectiveBudgetMs = parsed;
         }
     }
-    int maxNoImprove = 0;
+    int maxNoImprove = -1;
     if (const char *envNoImprove = std::getenv("NESTING_JAGUA_MAX_NO_IMPROVE");
         envNoImprove != nullptr && *envNoImprove != '\0') {
         const int parsed = std::atoi(envNoImprove);
-        if (parsed > 0 && parsed <= 100000) {
+        if (parsed >= 0 && parsed <= 100000) {
             maxNoImprove = parsed;
         }
     }
@@ -255,7 +255,7 @@ PlacementPlan JaguaRepairStrategyAdapter::run(
     nlohmann::ordered_json req;
     req["taskId"] = context.taskId;
     req["timeBudgetMs"] = effectiveBudgetMs;
-    if (maxNoImprove > 0) {
+    if (maxNoImprove >= 0) {
         req["maxNoImprove"] = maxNoImprove;
     }
     if (threads > 0) {
