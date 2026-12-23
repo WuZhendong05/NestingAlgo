@@ -10,7 +10,7 @@ namespace nesting {
 /// DefaultRepairStrategyAdapter if the new solver fails or leaves unplaced parts.
 class JaguaRepairStrategyAdapter final : public ports::IRepairStrategy {
 public:
-    explicit JaguaRepairStrategyAdapter(bool fallbackToLegacy = false, int timeBudgetMs = 2500)
+    explicit JaguaRepairStrategyAdapter(bool fallbackToLegacy = false, int timeBudgetMs = 20000)
         : fallbackToLegacy_(fallbackToLegacy), timeBudgetMs_(timeBudgetMs) {}
 
     PlacementPlan run(
@@ -20,7 +20,7 @@ public:
 
 private:
     bool fallbackToLegacy_ = false;
-    int timeBudgetMs_ = 2500;
+    int timeBudgetMs_ = 20000;
 };
 
 }  // namespace nesting

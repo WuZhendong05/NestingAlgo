@@ -23,6 +23,12 @@ pub(crate) enum OrderingStrategy {
     ComplexityDesc,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum SheetScanOrder {
+    Sequential,
+    OrderAffinityFirst,
+}
+
 /// Move the best candidate tail sheet to the last position so tail trimming and
 /// tail-sheet emptying target the most advantageous sheet.
 pub(crate) fn reorder_best_tail_sheet(sheets: &mut Vec<SheetState>, ctx: &SolverContext, req: &SolverRequest) {
@@ -159,16 +165,65 @@ pub(crate) fn choose_open_spec_order(
     }
 }
 
-/// Try inserting `item_idx` into existing sheets (strictly respecting geometry fit + 24-tool limit).
-pub(crate) fn try_place_on_existing_sheets(
+/// Try inserting `item_idx` into existing sheets in an explicit priority sheet order first,
+/// followed by remaining sheets according to `scan_order`.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn try_place_on_preferred_sheets(
     sheets: &mut [SheetState],
     ctx: &SolverContext,
     item_idx: usize,
     objective: PlacementObjective,
     rng: &mut StdRng,
     thorough: bool,
+    preferred_sheets: &[usize],
+    scan_order: SheetScanOrder,
 ) -> bool {
-    for sheet in sheets {
+    let n = sheets.len();
+    if n == 0 {
+        return false;
+    }
+
+    let mut order: Vec<usize> = Vec::with_capacity(n);
+    let mut visited = vec![false; n];
+    for &si in preferred_sheets {
+        if si < n && !visited[si] {
+            visited[si] = true;
+            order.push(si);
+        }
+    }
+
+    match scan_order {
+        SheetScanOrder::Sequential => {
+            for (si, &seen) in visited.iter().enumerate() {
+                if !seen {
+                    order.push(si);
+                }
+            }
+        }
+        SheetScanOrder::OrderAffinityFirst => {
+            let mut same_order: Vec<(usize, usize)> = Vec::new();
+            let mut others: Vec<usize> = Vec::new();
+            for (si, &seen) in visited.iter().enumerate() {
+                if seen {
+                    continue;
+                }
+                let cnt = sheets[si].item_count(item_idx);
+                if cnt > 0 {
+                    same_order.push((si, cnt));
+                } else {
+                    others.push(si);
+                }
+            }
+            same_order.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+            for (si, _) in same_order {
+                order.push(si);
+            }
+            order.extend(others);
+        }
+    }
+
+    for si in order {
+        let sheet = &mut sheets[si];
         if !ctx.item_fits_spec[sheet.spec_pos][item_idx] || !sheet.can_accept_tools(item_idx, ctx) {
             continue;
         }
@@ -191,6 +246,19 @@ pub(crate) fn try_place_on_existing_sheets(
     false
 }
 
+/// Try inserting `item_idx` into existing sheets (strictly respecting geometry fit + 24-tool limit).
+pub(crate) fn try_place_on_existing_sheets(
+    sheets: &mut [SheetState],
+    ctx: &SolverContext,
+    item_idx: usize,
+    objective: PlacementObjective,
+    rng: &mut StdRng,
+    thorough: bool,
+    scan_order: SheetScanOrder,
+) -> bool {
+    try_place_on_preferred_sheets(sheets, ctx, item_idx, objective, rng, thorough, &[], scan_order)
+}
+
 /// Try opening a new sheet for `item_idx` according to `open_policy` and optional restricted specs.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn try_open_new_sheet(
@@ -207,7 +275,7 @@ pub(crate) fn try_open_new_sheet(
     let try_specs = choose_open_spec_order(ctx, open_policy, item_idx, remaining_area, rng, restricted_specs);
     for sp in try_specs {
         let spec = &ctx.specs[sp];
-        let mut new_sheet = SheetState::new(sp, spec.container.clone());
+        let mut new_sheet = SheetState::new(sp, spec.container.clone(), ctx.item_order_info.len());
         if !new_sheet.can_accept_tools(item_idx, ctx) {
             continue;
         }
@@ -268,7 +336,7 @@ pub(crate) fn try_downsize_sheets(sol: &mut Solution, ctx: &SolverContext, req: 
             let cand_spec = &ctx.specs[cand_sp];
             let mut packed_sheet: Option<SheetState> = None;
             for &obj in &[PlacementObjective::MinimizeTrimmedArea, PlacementObjective::BottomLeft] {
-                let mut test_sheet = SheetState::new(cand_sp, cand_spec.container.clone());
+                let mut test_sheet = SheetState::new(cand_sp, cand_spec.container.clone(), ctx.item_order_info.len());
                 let mut all_fit = true;
                 for &item_idx in &sheet_items {
                     if let Some((rot_idx, d_transf, _)) =
@@ -298,11 +366,12 @@ pub(crate) fn try_downsize_sheets(sol: &mut Solution, ctx: &SolverContext, req: 
                 let old_sheet = std::mem::replace(&mut sol.sheets[si], new_sheet);
                 let mut eval_sheets = sol.sheets.clone();
                 reorder_best_tail_sheet(&mut eval_sheets, ctx, req);
-                let (new_obj, new_trimmed) =
-                    evaluate_solution(&eval_sheets, &ctx.specs, req);
-                if new_obj < sol.objective {
+                let (new_obj, new_spread, new_trimmed) =
+                    evaluate_solution(&eval_sheets, ctx, req);
+                if new_obj < sol.objective || (new_obj == sol.objective && new_spread.rank_key() < sol.spread.rank_key()) {
                     sol.sheets = eval_sheets;
                     sol.objective = new_obj;
+                    sol.spread = new_spread;
                     sol.estimated_trimmed_area = new_trimmed;
                     any_changed = true;
                     break;
@@ -320,6 +389,7 @@ pub(crate) fn build_constructive_solution(
     ctx: &SolverContext,
     objective: PlacementObjective,
     open_policy: SheetOpenPolicy,
+    scan_order: SheetScanOrder,
     req: &SolverRequest,
     rng: &mut StdRng,
     thorough: bool,
@@ -331,7 +401,7 @@ pub(crate) fn build_constructive_solution(
     let mut remaining_area: f64 = order.iter().map(|&idx| req.items[idx].outer_area).sum();
 
     for &item_idx in order {
-        let placed = try_place_on_existing_sheets(&mut sheets, ctx, item_idx, objective, rng, thorough);
+        let placed = try_place_on_existing_sheets(&mut sheets, ctx, item_idx, objective, rng, thorough, scan_order);
         if placed {
             remaining_area = (remaining_area - req.items[item_idx].outer_area).max(0.0);
             continue;
@@ -357,11 +427,12 @@ pub(crate) fn build_constructive_solution(
     }
 
     reorder_best_tail_sheet(&mut sheets, ctx, req);
-    let (objective, trimmed_area) = evaluate_solution(&sheets, &ctx.specs, req);
+    let (objective, spread, trimmed_area) = evaluate_solution(&sheets, ctx, req);
     let mut sol = Solution {
         sheets,
         unplaced_items: unplaced,
         objective,
+        spread,
         estimated_trimmed_area: trimmed_area,
     };
     try_downsize_sheets(&mut sol, ctx, req, rng);

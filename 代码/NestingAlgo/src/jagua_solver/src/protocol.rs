@@ -25,12 +25,16 @@ pub struct SolverRequest {
     pub trimming_min_length: f64,
     #[serde(default = "default_max_tool_merge")]
     pub max_tool_merge: usize,
+    #[serde(default)]
+    pub spread_area_tolerance: Option<f64>,
+    #[serde(default)]
+    pub spread_phase_ratio: Option<f64>,
     pub sheets: Vec<SheetInput>,
     pub items: Vec<ItemInput>,
 }
 
 fn default_time_budget_ms() -> u64 {
-    2500
+    20000
 }
 
 fn default_max_tool_merge() -> usize {
@@ -58,6 +62,8 @@ pub struct SheetInput {
 pub struct ItemInput {
     pub contour_id: String,
     pub instance_ids: Vec<String>,
+    #[serde(default)]
+    pub instance_morders: Vec<String>,
     pub outer_polygon: Vec<[f64; 2]>,
     #[serde(default = "default_rotations")]
     pub allowed_rotations: Vec<f64>,
@@ -114,4 +120,10 @@ pub struct SolverStats {
     pub winning_strategy: String,
     pub estimated_trimmed_area: f64,
     pub sheet_count: usize,
+    pub phase1_billed_area_mm2: i64,
+    pub phase1_extra_spread: usize,
+    pub final_extra_spread: usize,
+    pub final_split_lb1_orders: usize,
+    pub phase2_iterations: usize,
+    pub phase2_improvements: usize,
 }

@@ -117,6 +117,36 @@ impl ToolMask {
     }
 }
 
+#[derive(Clone, Debug)]
+pub(crate) struct MorderGroup {
+    pub(crate) instance_indices: Vec<usize>,
+    pub(crate) qty: usize,
+    pub(crate) min_sheets_lb: usize,
+}
+
+#[derive(Clone, Debug)]
+pub(crate) struct ItemOrderInfo {
+    pub(crate) total_qty: usize,
+    pub(crate) groups: Vec<MorderGroup>,
+}
+
+impl ItemOrderInfo {
+    #[inline]
+    pub(crate) fn is_singleton(&self) -> bool {
+        self.groups.len() == 1 && self.total_qty <= 1
+    }
+
+    #[inline]
+    pub(crate) fn is_single_morder(&self) -> bool {
+        self.groups.len() == 1
+    }
+
+    #[inline]
+    pub(crate) fn single_morder_lb(&self) -> usize {
+        self.groups.first().map_or(1, |g| g.min_sheets_lb)
+    }
+}
+
 pub(crate) struct SolverContext {
     pub(crate) specs: Vec<PreparedSpec>,
     pub(crate) specs_by_area_asc: Vec<usize>,
@@ -125,6 +155,7 @@ pub(crate) struct SolverContext {
     // item_fits_spec[spec_pos][item_idx] == true iff item fits on empty sheet of spec_pos
     pub(crate) item_fits_spec: Vec<Vec<bool>>,
     pub(crate) item_tool_masks: Vec<ToolMask>,
+    pub(crate) item_order_info: Vec<ItemOrderInfo>,
     pub(crate) max_tool_merge: usize,
     pub(crate) has_tools: bool,
 }
@@ -187,6 +218,50 @@ impl SolverContext {
             item_tool_masks.push(ToolMask::from_ids(&ids));
         }
 
+        // Build per-item morder grouping & strict theoretical lower bound min_sheets_lb
+        let max_sheet_area = spec_full_areas
+            .iter()
+            .copied()
+            .fold(0.0f64, f64::max)
+            .max(1.0);
+        let mut item_order_info = Vec::with_capacity(req.items.len());
+        for it in &req.items {
+            let total_qty = it.instance_ids.len();
+            let mut groups: Vec<MorderGroup> = Vec::new();
+            if it.instance_morders.len() == total_qty && total_qty > 0 {
+                let mut morder_pos: HashMap<&str, usize> = HashMap::new();
+                for (inst_pos, morder) in it.instance_morders.iter().enumerate() {
+                    if let Some(&gidx) = morder_pos.get(morder.as_str()) {
+                        groups[gidx].instance_indices.push(inst_pos);
+                        groups[gidx].qty += 1;
+                    } else {
+                        let gidx = groups.len();
+                        morder_pos.insert(morder.as_str(), gidx);
+                        groups.push(MorderGroup {
+                            instance_indices: vec![inst_pos],
+                            qty: 1,
+                            min_sheets_lb: 1,
+                        });
+                    }
+                }
+            } else {
+                groups.push(MorderGroup {
+                    instance_indices: (0..total_qty).collect(),
+                    qty: total_qty,
+                    min_sheets_lb: 1,
+                });
+            }
+            for g in &mut groups {
+                let total_area = (g.qty as f64) * it.outer_area.max(0.0);
+                g.min_sheets_lb = if total_area > 0.0 {
+                    (total_area / max_sheet_area).ceil().max(1.0) as usize
+                } else {
+                    1
+                };
+            }
+            item_order_info.push(ItemOrderInfo { total_qty, groups });
+        }
+
         Self {
             specs,
             specs_by_area_asc,
@@ -194,6 +269,7 @@ impl SolverContext {
             spec_usable_areas,
             item_fits_spec,
             item_tool_masks,
+            item_order_info,
             max_tool_merge: req.max_tool_merge,
             has_tools,
         }
@@ -207,6 +283,8 @@ pub(crate) struct SheetState {
     // Keep track of each placed item's (item_idx, pkey, rot_idx, world_bbox)
     pub(crate) entries: Vec<PlacedEntry>,
     pub(crate) tool_mask: ToolMask,
+    // Per-item_idx instance count currently placed on this sheet (O(1) order affinity & spread)
+    pub(crate) item_counts: Vec<u16>,
 }
 
 #[derive(Clone, Copy)]
@@ -222,13 +300,19 @@ pub(crate) struct PlacedEntry {
 }
 
 impl SheetState {
-    pub(crate) fn new(spec_pos: usize, container: Container) -> Self {
+    pub(crate) fn new(spec_pos: usize, container: Container, num_items: usize) -> Self {
         Self {
             spec_pos,
             layout: Layout::new(container),
             entries: Vec::new(),
             tool_mask: ToolMask::default(),
+            item_counts: vec![0; num_items],
         }
+    }
+
+    #[inline]
+    pub(crate) fn item_count(&self, item_idx: usize) -> usize {
+        self.item_counts.get(item_idx).copied().unwrap_or(0) as usize
     }
 
     #[inline]
@@ -283,11 +367,18 @@ impl SheetState {
             bbox_max_y: rm.max_y + ty,
         });
         self.tool_mask.or_assign(item_tool_mask);
+        if item_idx >= self.item_counts.len() {
+            self.item_counts.resize(item_idx + 1, 0);
+        }
+        self.item_counts[item_idx] = self.item_counts[item_idx].saturating_add(1);
     }
 
     pub(crate) fn remove_entry_at(&mut self, idx: usize, item_tool_masks: &[ToolMask]) -> PlacedEntry {
         let entry = self.entries.swap_remove(idx);
         self.layout.remove_item(entry.pkey);
+        if entry.item_idx < self.item_counts.len() {
+            self.item_counts[entry.item_idx] = self.item_counts[entry.item_idx].saturating_sub(1);
+        }
         self.tool_mask.clear();
         for e in &self.entries {
             self.tool_mask.or_assign(&item_tool_masks[e.item_idx]);

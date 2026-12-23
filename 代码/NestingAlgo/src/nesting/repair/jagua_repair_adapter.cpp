@@ -250,6 +250,28 @@ PlacementPlan JaguaRepairStrategyAdapter::run(
             threads = parsed;
         }
     }
+    double spreadAreaTolerance = 0.03;
+    bool hasSpreadAreaTolerance = false;
+    if (const char *envSpreadEps = std::getenv("NESTING_JAGUA_SPREAD_EPS");
+        envSpreadEps != nullptr && *envSpreadEps != '\0') {
+        char *endPtr = nullptr;
+        const double parsed = std::strtod(envSpreadEps, &endPtr);
+        if (endPtr != envSpreadEps && std::isfinite(parsed) && parsed >= -1.0 && parsed <= 0.5) {
+            spreadAreaTolerance = parsed;
+            hasSpreadAreaTolerance = true;
+        }
+    }
+    double spreadPhaseRatio = 0.25;
+    bool hasSpreadPhaseRatio = false;
+    if (const char *envPhaseRatio = std::getenv("NESTING_JAGUA_SPREAD_PHASE_RATIO");
+        envPhaseRatio != nullptr && *envPhaseRatio != '\0') {
+        char *endPtr = nullptr;
+        const double parsed = std::strtod(envPhaseRatio, &endPtr);
+        if (endPtr != envPhaseRatio && std::isfinite(parsed) && parsed >= 0.05 && parsed <= 0.6) {
+            spreadPhaseRatio = parsed;
+            hasSpreadPhaseRatio = true;
+        }
+    }
 
     // Build JSON request
     nlohmann::ordered_json req;
@@ -260,6 +282,12 @@ PlacementPlan JaguaRepairStrategyAdapter::run(
     }
     if (threads > 0) {
         req["threads"] = threads;
+    }
+    if (hasSpreadAreaTolerance) {
+        req["spreadAreaTolerance"] = spreadAreaTolerance;
+    }
+    if (hasSpreadPhaseRatio) {
+        req["spreadPhaseRatio"] = spreadPhaseRatio;
     }
     req["trimming"] = context.trimming;
     req["trimmingGap"] = context.trimmingGap;
@@ -289,6 +317,7 @@ PlacementPlan JaguaRepairStrategyAdapter::run(
     struct ItemGroup {
         std::string contourId;
         std::vector<std::string> instanceIds;
+        std::vector<std::string> instanceMorders;
         std::vector<std::string> tools;
         double outerArea = 0.0;
         int symmetryFold = 1;
@@ -312,6 +341,7 @@ PlacementPlan JaguaRepairStrategyAdapter::run(
             it = groups.emplace(gkey, std::move(grp)).first;
         }
         it->second.instanceIds.push_back(inst.instanceId);
+        it->second.instanceMorders.push_back(inst.morder_no);
     }
 
     nlohmann::ordered_json itemsJson = nlohmann::ordered_json::array();
@@ -344,6 +374,7 @@ PlacementPlan JaguaRepairStrategyAdapter::run(
         itemsJson.push_back({
             {"contourId", cid},
             {"instanceIds", grp.instanceIds},
+            {"instanceMorders", grp.instanceMorders},
             {"outerPolygon", std::move(polyJson)},
             {"allowedRotations", std::move(rotsJson)},
             {"outerArea", grp.outerArea},
@@ -482,6 +513,11 @@ PlacementPlan JaguaRepairStrategyAdapter::run(
         {"threadsUsed", common::json_value(resp["stats"].value("threadsUsed", 1))},
         {"winningWorker", common::json_value(resp["stats"].value("winningWorker", 0))},
         {"winningStrategy", common::json_string(resp["stats"].value("winningStrategy", ""))},
+        {"phase1BilledAreaMm2", common::json_value(resp["stats"].value("phase1BilledAreaMm2", 0LL))},
+        {"phase1ExtraSpread", common::json_value(resp["stats"].value("phase1ExtraSpread", 0))},
+        {"finalExtraSpread", common::json_value(resp["stats"].value("finalExtraSpread", 0))},
+        {"phase2Iterations", common::json_value(resp["stats"].value("phase2Iterations", 0))},
+        {"phase2Improvements", common::json_value(resp["stats"].value("phase2Improvements", 0))},
         {"sheetCount", common::json_value(plan.sheets.size())},
         {"placed", common::json_value(placedIds.size())},
         {"unplaced", common::json_value(plan.unplacedInstances.size())});
