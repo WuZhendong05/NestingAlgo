@@ -50,6 +50,7 @@ sudo dpkg -i nestingalgo_1.0.0_amd64.deb
 │   ├── http_server             # HTTP 服务
 │   ├── contour_worker          # 轮廓提取工作进程
 │   ├── nesting_worker          # 套料工作进程
+│   ├── jagua_solver            # Rust 套料求解核心（默认启用，由 nesting_worker 调度）
 │   ├── projection_worker       # 投影工作进程
 │   └── config.json             # HTTP 服务配置文件
 ├── daemon/

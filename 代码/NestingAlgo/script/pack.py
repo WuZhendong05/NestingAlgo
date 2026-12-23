@@ -33,6 +33,7 @@ RUNTIME_EXECUTABLES = (
     "http_server.exe",
     "contour_worker.exe",
     "nesting_worker.exe",
+    "jagua_solver.exe",
 )
 
 OPTIONAL_RUNTIME_EXECUTABLES = (

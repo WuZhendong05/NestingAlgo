@@ -83,6 +83,44 @@ install(TARGETS nesting_lib
     )
 
 if(TARGET nesting_worker)
+    set(JAGUA_SOLVER_SRC_DIR "${NESTINGALGO_SOURCE_ROOT}/jagua_solver")
+    set(JAGUA_SOLVER_BIN_NAME "jagua_solver${CMAKE_EXECUTABLE_SUFFIX}")
+    set(JAGUA_SOLVER_CARGO_OUT "${JAGUA_SOLVER_SRC_DIR}/target/release/${JAGUA_SOLVER_BIN_NAME}")
+    find_program(CARGO_EXECUTABLE cargo HINTS "$ENV{USERPROFILE}/.cargo/bin" "$ENV{HOME}/.cargo/bin")
+
+    if(CARGO_EXECUTABLE AND EXISTS "${JAGUA_SOLVER_SRC_DIR}/Cargo.toml")
+        add_custom_target(jagua_solver
+            COMMAND "${CARGO_EXECUTABLE}" build --release --manifest-path "${JAGUA_SOLVER_SRC_DIR}/Cargo.toml"
+            WORKING_DIRECTORY "${JAGUA_SOLVER_SRC_DIR}"
+            COMMENT "Building Rust jagua_solver (release)"
+            VERBATIM
+        )
+        add_dependencies(nesting_worker jagua_solver)
+        add_custom_command(TARGET nesting_worker POST_BUILD
+            COMMAND "${CMAKE_COMMAND}" -E copy_if_different
+                "${JAGUA_SOLVER_CARGO_OUT}"
+                "$<TARGET_FILE_DIR:nesting_worker>/${JAGUA_SOLVER_BIN_NAME}"
+            COMMENT "Staging jagua_solver next to nesting_worker"
+        )
+        install(PROGRAMS "${JAGUA_SOLVER_CARGO_OUT}"
+            DESTINATION bin
+            CONFIGURATIONS Debug Release RelWithDebInfo MinSizeRel
+        )
+    elseif(EXISTS "${JAGUA_SOLVER_CARGO_OUT}")
+        add_custom_command(TARGET nesting_worker POST_BUILD
+            COMMAND "${CMAKE_COMMAND}" -E copy_if_different
+                "${JAGUA_SOLVER_CARGO_OUT}"
+                "$<TARGET_FILE_DIR:nesting_worker>/${JAGUA_SOLVER_BIN_NAME}"
+            COMMENT "Staging prebuilt jagua_solver next to nesting_worker"
+        )
+        install(PROGRAMS "${JAGUA_SOLVER_CARGO_OUT}"
+            DESTINATION bin
+            CONFIGURATIONS Debug Release RelWithDebInfo MinSizeRel
+        )
+    else()
+        message(WARNING "cargo not found and prebuilt jagua_solver missing at ${JAGUA_SOLVER_CARGO_OUT}; default NESTING_SOLVER=jagua requires jagua_solver in bin/")
+    endif()
+
     install(TARGETS nesting_worker
             RUNTIME DESTINATION bin
             CONFIGURATIONS Debug Release RelWithDebInfo MinSizeRel

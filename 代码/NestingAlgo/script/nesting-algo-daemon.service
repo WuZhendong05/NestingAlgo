@@ -5,6 +5,11 @@ After=network.target
 [Service]
 Type=simple
 WorkingDirectory=/opt/nestingalgo/bin
+Environment=NESTING_SOLVER=jagua
+# Optional jagua_solver tuning overrides (defaults: 20000ms, eps=0.03, ratio=0.25, threads=auto)
+# Environment=NESTING_JAGUA_TIME_MS=20000
+# Environment=NESTING_JAGUA_SPREAD_EPS=0.03
+# Environment=NESTING_JAGUA_THREADS=4
 ExecStart=/opt/nestingalgo/bin/nesting_daemon --config /opt/nestingalgo/daemon/daemon.json
 Restart=always
 RestartSec=5

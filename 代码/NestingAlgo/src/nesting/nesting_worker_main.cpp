@@ -666,7 +666,7 @@ namespace nesting {
 		DefaultPrecheckPolicyAdapter         precheckAdapter;
 		DefaultRepairStrategyAdapter         legacyRepairAdapter;
 		const char* solverEnv = std::getenv("NESTING_SOLVER");
-		const std::string solverMode = solverEnv != nullptr ? std::string(solverEnv) : std::string("legacy");
+		const std::string solverMode = solverEnv != nullptr ? std::string(solverEnv) : std::string("jagua");
 		JaguaRepairStrategyAdapter jaguaAdapter(/*fallbackToLegacy=*/solverMode == "jagua_fallback");
 		ports::IRepairStrategy& repairAdapter =
 			(solverMode == "jagua" || solverMode == "jagua_fallback")

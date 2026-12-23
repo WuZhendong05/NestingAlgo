@@ -87,7 +87,7 @@ def main() -> int:
     generator_map = WINDOWS_FORMATS if os.name == "nt" else LINUX_FORMATS
     requested_formats = parse_formats(args.formats, generator_map)
     generators = [generator_map[item] for item in requested_formats]
-    ensure_required_tools(generators)
+    ensure_required_tools(generators, source_root=source_root, skip_build=args.skip_build)
 
     if not args.skip_configure:
         configure_project(source_root, build_dir, args.version, generators, not args.exclude_tests, args.config)
@@ -121,7 +121,17 @@ def parse_formats(raw_formats: str | None, generator_map: dict[str, str]) -> lis
     return requested
 
 
-def ensure_required_tools(generators: list[str]) -> None:
+def resolve_cargo_path() -> Path | None:
+    discovered = shutil.which("cargo")
+    if discovered:
+        return Path(discovered)
+    home_cargo = Path.home() / ".cargo" / "bin" / ("cargo.exe" if os.name == "nt" else "cargo")
+    if home_cargo.is_file():
+        return home_cargo
+    return None
+
+
+def ensure_required_tools(generators: list[str], *, source_root: Path, skip_build: bool) -> None:
     missing: list[str] = []
     for generator in generators:
         if generator == "NSIS" and resolve_tool_path("makensis") is None:
@@ -133,6 +143,11 @@ def ensure_required_tools(generators: list[str]) -> None:
                 missing.append("WiX (candle+light or wix)")
         elif generator == "DEB" and shutil.which("dpkg-deb") is None:
             missing.append("dpkg-deb")
+
+    jagua_bin_name = "jagua_solver.exe" if os.name == "nt" else "jagua_solver"
+    prebuilt_jagua = source_root / "src" / "jagua_solver" / "target" / "release" / jagua_bin_name
+    if not skip_build and resolve_cargo_path() is None and not prebuilt_jagua.is_file():
+        missing.append("cargo (Rust toolchain for jagua_solver)")
 
     if missing:
         raise RuntimeError("Missing packaging tools: " + ", ".join(sorted(set(missing))))
