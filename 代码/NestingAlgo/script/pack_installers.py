@@ -212,7 +212,7 @@ def configure_project(
 
 
 def build_targets(build_dir: Path, config: str, *, include_tests: bool) -> None:
-    targets = ["http_server", "contour_worker", "nesting_worker", "nesting_daemon"]
+    targets = ["http_server", "contour_worker", "nesting_worker", "projection_worker", "nesting_daemon"]
     if include_tests:
         targets.extend(
             [
@@ -220,6 +220,8 @@ def build_targets(build_dir: Path, config: str, *, include_tests: bool) -> None:
                 "test_http_listener",
                 "test_http_contour_nesting",
                 "test_contour",
+                "test_contour_cache_timeout",
+                "test_contour_debug_runner",
                 "test_nesting",
                 "test_result_editor",
             ]

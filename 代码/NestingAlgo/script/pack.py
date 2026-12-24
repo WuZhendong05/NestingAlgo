@@ -33,6 +33,7 @@ RUNTIME_EXECUTABLES = (
     "http_server.exe",
     "contour_worker.exe",
     "nesting_worker.exe",
+    "projection_worker.exe",
     "jagua_solver.exe",
 )
 
@@ -45,6 +46,8 @@ TEST_EXECUTABLES = (
     "test_http_listener.exe",
     "test_http_contour_nesting.exe",
     "test_contour.exe",
+    "test_contour_cache_timeout.exe",
+    "test_contour_debug_runner.exe",
     "test_nesting.exe",
     "test_result_editor.exe",
 )
