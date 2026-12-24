@@ -5,6 +5,7 @@
 #include "../common/logging.h"
 #include "semantic_contour_utils.h"
 
+#include <algorithm>
 #include <chrono>
 #include <filesystem>
 #include <fstream>

@@ -19,6 +19,7 @@
 #include <deque>
 #include <functional>
 #include <future>
+#include <iomanip>
 #include <limits>
 #include <memory>
 #include <mutex>

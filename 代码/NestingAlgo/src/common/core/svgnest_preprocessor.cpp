@@ -2,6 +2,7 @@
 
 #include "../../3rd/SVGNest/svgnest_geometry.h"
 
+#include <algorithm>
 #include <cmath>
 #include <limits>
 

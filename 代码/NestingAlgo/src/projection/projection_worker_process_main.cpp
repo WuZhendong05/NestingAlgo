@@ -6,6 +6,7 @@
 #include "../common/logging.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <chrono>
 #include <cstdlib>

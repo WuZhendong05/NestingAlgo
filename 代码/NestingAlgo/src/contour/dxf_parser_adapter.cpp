@@ -3,6 +3,7 @@
 
 #include "../common/logging.h"
 
+#include <algorithm>
 #include <cctype>
 #include <cmath>
 #include <sstream>
