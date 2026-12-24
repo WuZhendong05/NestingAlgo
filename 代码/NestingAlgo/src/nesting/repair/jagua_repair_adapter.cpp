@@ -49,6 +49,39 @@ void append_unique_tools(std::vector<std::string> &target, const std::vector<std
     }
 }
 
+// Shift the whole sheet rigidly toward (marginLeft, marginBottom) to remove
+// jagua_solver's internal ~0.04 mm edge safety inset while keeping all
+// inter-part clearances and upper/right margins strictly valid.
+void snap_sheet_placements_to_margins(SheetRuntime &sheet) {
+    if (sheet.placements.empty()) {
+        return;
+    }
+    double minX = sheet.placements.front().x;
+    double minY = sheet.placements.front().y;
+    for (const auto &placement : sheet.placements) {
+        minX = std::min(minX, placement.x);
+        minY = std::min(minY, placement.y);
+    }
+    constexpr double kSnapEps = 1e-9;
+    const double dx = minX - sheet.spec.marginLeft;
+    const double dy = minY - sheet.spec.marginBottom;
+    const double shiftX = dx > kSnapEps ? dx : 0.0;
+    const double shiftY = dy > kSnapEps ? dy : 0.0;
+    if (shiftX <= 0.0 && shiftY <= 0.0) {
+        return;
+    }
+    for (auto &placement : sheet.placements) {
+        placement.x -= shiftX;
+        placement.y -= shiftY;
+        if (std::abs(placement.x - sheet.spec.marginLeft) <= 1e-12) {
+            placement.x = sheet.spec.marginLeft;
+        }
+        if (std::abs(placement.y - sheet.spec.marginBottom) <= 1e-12) {
+            placement.y = sheet.spec.marginBottom;
+        }
+    }
+}
+
 std::vector<std::string> merge_sorted_unique_tools(
     const std::vector<std::string> &front,
     const std::vector<std::string> &back) {
@@ -489,6 +522,7 @@ PlacementPlan JaguaRepairStrategyAdapter::run(
         }
 
         if (!sheet.placements.empty()) {
+            snap_sheet_placements_to_margins(sheet);
             plan.sheets.push_back(std::move(sheet));
         }
     }
